@@ -1,0 +1,75 @@
+ON TRAINING CENTER — VERSÃO 2 (Fases 0 e 1)
+==========================================
+
+PASTAS
+  worker/  -> servidor (Cloudflare Worker + banco D1)
+  admin/   -> app de GESTÃO (professor/dono). Publicar na pasta  /on-admin/
+  aluno/   -> app do ALUNO.                    Publicar na pasta  /on-aluno/
+
+Cada app tem manifesto, service worker e ícones PRÓPRIOS e escopo separado,
+então dá para instalar os dois no mesmo celular sem conflito.
+
+PASSO A PASSO (nesta ordem)
+---------------------------
+1) SERVIDOR (Cloudflare)
+   a. Instale o Node.js e rode:  npm i -g wrangler   e depois:  wrangler login
+   b. Dentro da pasta worker/ crie o banco:   wrangler d1 create on-db
+      Copie o database_id que aparecer e cole no wrangler.toml (COLE_AQUI_O_ID_DO_D1).
+   c. Crie as tabelas:   wrangler d1 execute on-db --remote --file=schema.sql
+   d. Gere as chaves das notificações:   node gerar-chaves-vapid.mjs
+      Guarde as duas linhas que aparecerem.
+   e. Cadastre os segredos (um comando para cada; ele pergunta o valor):
+        wrangler secret put ADMIN_PASS          (a senha do administrador)
+        wrangler secret put VAPID_PUBLIC        (valor do passo d)
+        wrangler secret put VAPID_PRIVATE_JWK   (valor do passo d, a linha JSON inteira)
+        wrangler secret put VAPID_SUBJECT       (ex.: mailto:seuemail@gmail.com)
+   f. Publique:   wrangler deploy
+      O endereço do Worker aparece no final (https://on-training-api....workers.dev).
+
+2) TROCAR O ENDEREÇO NOS APPS
+   Em admin/index.html e em aluno/index.html procure a linha:
+        const API="https://COLE-AQUI-O-ENDERECO-DO-SEU-WORKER.workers.dev";
+   e troque pelo endereço do seu Worker (uma vez em cada arquivo).
+
+3) GITHUB PAGES
+   Suba as pastas admin/ e aluno/ inteiras (com todos os arquivos de dentro).
+   Endereços finais:  .../on-admin/   e   .../on-aluno/
+
+4) INSTALAR NO CELULAR
+   Android (Chrome): abrir o endereço -> menu ⋮ -> "Instalar app".
+   iPhone (Safari): Compartilhar -> "Adicionar à Tela de Início".
+   Notificações no iPhone só funcionam com o app instalado pela Tela de Início.
+
+5) PRIMEIROS TESTES (faça nesta ordem)
+   - Entrar no app de gestão com a ADMIN_PASS.
+   - Ajustes: preencher chave PIX e WhatsApp da academia.
+   - Criar uma ficha de treino e uma aula.
+   - Cadastrar um aluno (você mesmo, com seu WhatsApp). O PIN aparece uma vez: anote.
+   - Abrir o app do aluno, entrar, fazer check-in, registrar carga, ativar notificações.
+   - No gestão: mandar um aviso e ver a notificação chegar no celular.
+   - Marcar pagamento e conferir o vencimento avançando um mês.
+
+COBRANÇA AUTOMÁTICA
+   O servidor roda sozinho todo dia às 8h (Brasília) e manda notificação para quem
+   vence em 3 dias, hoje, ou venceu ontem. Só funciona para alunos que ativaram
+   as notificações no app.
+
+O QUE JÁ FOI TESTADO
+   - Servidor: 31 testes automáticos (login, PIN criptografado, bloqueio após 5 tentativas
+     erradas, cadastro, pagamento, avisos, check-in, cargas, importação) — todos passaram.
+   - Criptografia das notificações push: testada de ponta a ponta (cifra e decifra).
+   - Telas dos dois apps simuladas no navegador (cadastro, login, check-in, aviso,
+     pagamento) — sem erros.
+
+O QUE AINDA NÃO FOI TESTADO (só dá para validar no ar)
+   - Entrega real das notificações em Android e iPhone (depende das chaves e do aparelho).
+   - O disparo diário da cobrança automática.
+   - Instalação como app em aparelhos reais.
+   Se algo falhar nesses pontos, me mande a mensagem de erro que eu corrijo.
+
+MIGRAR DADOS DA VERSÃO ANTIGA (KV)
+   Se você já cadastrou alunos na versão 1, me avise: eu preparo o arquivo para
+   colar em Gestão > Ajustes > Importar alunos.
+
+PRÓXIMAS FASES (no documento de plano): avaliação física, reserva de vaga, galeria
+com fotos, Desafio ON, medalhas e ranking, catraca facial.

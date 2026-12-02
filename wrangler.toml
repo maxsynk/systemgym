@@ -1,0 +1,14 @@
+name = "on-training-api"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "on-db"
+database_id = "COLE_AQUI_O_ID_DO_D1"
+
+[triggers]
+crons = ["0 11 * * *"]   # todo dia as 8h (horario de Brasilia)
+
+# Secrets (criar com: wrangler secret put NOME):
+# ADMIN_PASS, VAPID_PUBLIC, VAPID_PRIVATE_JWK, VAPID_SUBJECT (ex.: mailto:contato@suaacademia.com)
