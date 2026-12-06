@@ -35,7 +35,7 @@ input,select,textarea{width:100%;padding:12px;background:#0f1115;border:1px soli
 input:focus,select:focus,textarea:focus{outline:0;border-color:var(--y)}
 label{font-size:12px;color:var(--dm)}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:rgba(18,20,26,.88);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom);z-index:6;overflow-x:auto}
-nav button{flex:1;min-width:54px;background:0;border:0;color:var(--dm);padding:10px 0 8px;font:600 10px Inter;position:relative}
+nav button{flex:1;min-width:54px;background:0;border:0;color:var(--dm);padding:10px 0 8px;font:600 10px Inter;position:relative;cursor:pointer}
 nav button i{display:block;font-size:19px;margin-bottom:3px}
 nav .on{color:var(--y)}
 nav .on:before{content:"";position:absolute;top:0;left:20%;right:20%;height:3px;background:var(--y);border-radius:0 0 4px 4px}
@@ -86,6 +86,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-grad
 .qr-full video{width:min(80vw,340px);border-radius:16px;background:#000}
 .qr-click{cursor:pointer;transition:transform .15s}
 .qr-click:hover{transform:scale(1.02)}
+#rc-cam video{width:100%;border-radius:12px;background:#000}
 
 /* ===== QR CONTAINER — SEMPRE BRANCO/PRETO ===== */
 #qr-meu{background:#FFFFFF;padding:12px;border-radius:12px;display:inline-block;line-height:0}
@@ -96,7 +97,61 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-grad
 </style>
 </head>
 <body>
-<div id="app"></div>
+<div id="app">
+  <header>
+    <img src="icon-192.png" style="height:32px" alt="ON" onerror="this.src=LT">
+    <span class="y" style="font:800 18px 'Barlow Condensed'">ON TRAINING</span>
+    <i class="fas fa-bell" style="color:var(--y)"></i>
+  </header>
+
+  <main>
+    <h2>Olá, Aluno 👋</h2>
+
+    <!-- Próximas Aulas (card grande) -->
+    <div class="cd" style="text-align:center">
+      <div class="dm">PRÓXIMA AULA</div>
+      <div class="big">18:00</div>
+      <div class="dm">Musculação · Hoje</div>
+    </div>
+
+    <!-- BOTÃO RECEPÇÃO QR (destaque) -->
+    <button class="btn-qr" onclick="openRecepcao()">
+      <i class="fas fa-qrcode"></i> Recepção QR / Código
+    </button>
+
+    <!-- Botões menores -->
+    <div class="gr">
+      <div class="cd"><div class="dm">AVISOS</div><div class="big">2</div></div>
+      <div class="cd"><div class="dm">FINANCEIRO</div><div class="big">OK</div></div>
+      <div class="cd"><div class="dm">AVALIAÇÕES</div><div class="big">3</div></div>
+      <div class="cd"><div class="dm">ANIVERSÁRIO</div><div class="big">🎂</div></div>
+    </div>
+
+    <!-- Aniversariantes do mês -->
+    <div class="aniv-title"><i class="fas fa-birthday-cake"></i> Aniversariantes</div>
+    <div class="aniv-card">
+      <div class="aniv-avatar">JS</div>
+      <div>
+        <div class="aniv-nome">João Silva</div>
+        <div class="aniv-dia">06 de dezembro</div>
+      </div>
+    </div>
+
+    <!-- Meu QR -->
+    <h2>Meu QR de Acesso</h2>
+    <div style="text-align:center">
+      <div id="qr-meu"></div>
+      <p class="dm" style="margin-top:8px">Clique no QR para ampliar</p>
+    </div>
+  </main>
+
+  <nav>
+    <button class="on"><i class="fas fa-home"></i>Início</button>
+    <button><i class="fas fa-calendar"></i>Agenda</button>
+    <button><i class="fas fa-dumbbell"></i>Treinos</button>
+    <button><i class="fas fa-user"></i>Perfil</button>
+  </nav>
+</div>
 
 <script>
 /* ================================================================
@@ -121,6 +176,8 @@ const LT = "data:image/svg+xml;base64," + btoa(
   </svg>`
 );
 
+let _activeStream = null;
+
 /* ================================================================
    HELPERS GLOBAIS
    ================================================================ */
@@ -131,7 +188,16 @@ function toast(m){
   document.body.appendChild(t);
   setTimeout(()=>t.remove(), 2500);
 }
-function closeMd(){ document.querySelectorAll('.md').forEach(m=>m.remove()); }
+function stopScanner(){
+  if (_activeStream){
+    _activeStream.getTracks().forEach(t=>t.stop());
+    _activeStream = null;
+  }
+}
+function closeMd(){
+  stopScanner();
+  document.querySelectorAll('.md').forEach(m=>m.remove());
+}
 
 /* ================================================================
    ANIVERSARIANTE DO DIA — modal automático (uma vez por dia)
@@ -215,21 +281,24 @@ function doCheckin(){
 }
 
 async function startScanner(){
+  stopScanner();
   const cont = document.getElementById('rc-cam');
   cont.innerHTML = '<video id="rc-vid" autoplay muted playsinline></video><p class="dm" style="margin-top:6px">Aponte para o QR do aluno…</p>';
   try{
     const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    _activeStream = stream;
     const v = document.getElementById('rc-vid');
     v.srcObject = stream;
     if ('BarcodeDetector' in window){
       const det = new BarcodeDetector({formats:['qr_code']});
       const loop = async () => {
+        if (!_activeStream) return;
         try{
           const codes = await det.detect(v);
           if (codes.length){
             const val = codes[0].rawValue;
             document.getElementById('rc-cod').value = val;
-            stream.getTracks().forEach(t=>t.stop());
+            stopScanner();
             cont.innerHTML = '';
             doCheckin();
             return;
@@ -251,7 +320,6 @@ async function startScanner(){
    Usa biblioteca qrcode-generator via CDN
    ================================================================ */
 function gerarQRAluno(texto){
-  // Carrega lib sob demanda
   if (typeof qrcode !== 'function'){
     const s = document.createElement('script');
     s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
@@ -264,21 +332,18 @@ function gerarQRAluno(texto){
   qr.addData(texto);
   qr.make();
 
-  // Renderiza como canvas com cores TRADICIONAIS (preto/branco)
   const modulos = qr.getModuleCount();
-  const escala = 8;         // px por módulo
-  const quiet  = 4;         // quiet zone (obrigatória p/ leitura)
+  const escala = 8;
+  const quiet  = 4;
   const size   = (modulos + quiet * 2) * escala;
 
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
 
-  // 1) Fundo BRANCO puro
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, size, size);
 
-  // 2) Módulos PRETOS puros
   ctx.fillStyle = '#000000';
   for (let r = 0; r < modulos; r++){
     for (let c = 0; c < modulos; c++){
@@ -288,7 +353,6 @@ function gerarQRAluno(texto){
     }
   }
 
-  // 3) Coloca no container (#qr-meu) já com fundo branco no CSS
   const cont = document.getElementById('qr-meu');
   if (cont){
     cont.innerHTML = '';
@@ -313,29 +377,11 @@ function openQrFull(src){
    INICIALIZAÇÃO
    ================================================================ */
 window.addEventListener('load', () => {
-  // Modal de aniversariante (uma vez por dia)
   setTimeout(maybeShowAniversarianteModal, 600);
 
-  // Gera o QR do aluno logado (substitua pelo código real do usuário)
   const codigoAluno = (window.USUARIO_LOGADO && window.USUARIO_LOGADO.codigo) || 'ALUNO-EXEMPLO-001';
   gerarQRAluno(codigoAluno);
 });
-
-/* ================================================================
-   EXEMPLO DE USO
-   ----------------------------------------------------------------
-   Para integrar com seu app real, no ponto onde você renderiza
-   "Meu QR de acesso", inclua:
-     <div id="qr-meu"></div>
-   E chame: gerarQRAluno(codigoDoAluno)
-
-   Para o botão de Recepção (gestor), inclua:
-     <button class="btn-qr" onclick="openRecepcao()">
-       <i class="fas fa-qrcode"></i> Recepção QR / Código
-     </button>
-   Posicionado ENTRE o card "Próximas Aulas" e os botões
-   de Aviso / Financeiro / Avaliações.
-   ================================================================ */
 </script>
 </body>
 </html>
