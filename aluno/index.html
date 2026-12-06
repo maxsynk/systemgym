@@ -49,7 +49,7 @@ const pen=B=>{let p=0;const ls=[];for(let y=0;y<N;y++)ls.push(B[y].join(""));for
 for(let y=0;y<N-1;y++)for(let x=0;x<N-1;x++){const v=B[y][x];if(v==B[y][x+1]&&v==B[y+1][x]&&v==B[y+1][x+1])p+=3}const dk=B.flat().reduce((a,b)=>a+b,0),t=N*N;return p+(Math.ceil(Math.abs(dk*20-t*10)/t)-1)*10};
 let best=null,bp=1e9;for(let m=0;m<8;m++){const B=build(m),pp=pen(B);if(pp<bp){bp=pp;best=B}}
 const Z=4,S=N+2*Z;let d="";for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(best[y][x])d+="M"+(x+Z)+","+(y+Z)+"h1v1h-1z";
-return'<svg viewBox="0 0 '+S+" "+S+'" style="width:100%;display:block" shape-rendering="crispEdges"><rect width="'+S+'" height="'+S+'" fill="#fff"/><path d="'+d+'" fill="#000"/></svg>'}
+return'<svg viewBox="0 0 '+S+" "+S+'" style="width:100%;display:block" shape-rendering="crispEdges"><rect width="'+S+'" height="'+S+'" fill="#000"/><path d="'+d+'" fill="#fff"/></svg>'}
 function medalhas(){const ds=[...new Set(D.checkins)].sort(),tot=D.checkins.length;let best=0,cur=0,prev=null;ds.forEach(d=>{cur=prev&&(new Date(d+"T12:00:00Z")-new Date(prev+"T12:00:00Z"))==864e5?cur+1:1;best=Math.max(best,cur);prev=d});const pm={};ds.forEach(d=>pm[d.slice(0,7)]=(pm[d.slice(0,7)]||0)+1);const mx=Math.max(0,...Object.values(pm));
 return[{ic:"🏁",nome:"Primeiro treino",desc:Math.min(tot,1)+"/1",ok:tot>=1},{ic:"💪",nome:"10 treinos",desc:Math.min(tot,10)+"/10",ok:tot>=10},{ic:"🔥",nome:"7 dias seguidos",desc:Math.min(best,7)+"/7",ok:best>=7},{ic:"⚡",nome:"Mês de ferro",desc:Math.min(mx,20)+"/20 no mês",ok:mx>=20},{ic:"🥈",nome:"50 treinos",desc:Math.min(tot,50)+"/50",ok:tot>=50},{ic:"🏆",nome:"30 dias seguidos",desc:Math.min(best,30)+"/30",ok:best>=30},{ic:"👑",nome:"100 treinos",desc:Math.min(tot,100)+"/100",ok:tot>=100}]}
 function rankingHTML(){const r=D.ranking,off=D.prefs.ranking_off;return'<div class="cd">'+(r.top.map((x,i)=>'<div class="sp" style="padding:6px 0;'+(x.eu?"color:var(--y);font-weight:700":"")+'"><span>'+(i+1)+'º '+esc(x.nome)+'</span><span>'+x.n+' treinos</span></div>').join("")||'<p class="dm">Ninguém treinou neste mês ainda.</p>')+'<div class="dm" style="margin-top:8px">'+(off?"Você está oculto(a) no ranking. Seus treinos no mês: "+r.n:r.pos?"Sua posição: "+r.pos+"º com "+r.n+" treinos":"Faça check-in para entrar no ranking.")+'</div><label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" style="width:20px;height:20px;margin:0" '+(off?"":"checked")+' onchange="togRank(this.checked)">Aparecer no ranking</label></div>'}
@@ -90,8 +90,10 @@ function irTab(a){ir(a);carregar(true)}
 function mostrarAniversariantesHoje(){
  const lista=Array.isArray(D.aniversariantesHoje)?D.aniversariantesHoje:[];
  const hojeKey=hoje();
- if(!lista.length||localStorage.getItem("on_bday_seen_"+hojeKey))return;
- localStorage.setItem("on_bday_seen_"+hojeKey,"1");
+ const alunoKey=(D.aluno&&D.aluno.id)||"aluno";
+ const vistoKey="on_bday_seen_"+alunoKey+"_"+hojeKey;
+ if(!lista.length||localStorage.getItem(vistoKey))return;
+ localStorage.setItem(vistoKey,"1");
  const m=document.createElement("div");m.className="md";
  const itens=lista.map(a=>'<div class="cd" style="text-align:center"><div style="font-size:30px">🎂</div><b style="font-size:18px">'+esc(a.nome||"Aniversariante")+'</b>'+(a.whats?'<a class="b w" style="display:block;text-decoration:none;margin-top:10px" target="_blank" rel="noopener" href="'+wa(a.whats,"Feliz aniversário! 🥳🎂 Que seu novo ciclo seja cheio de saúde, alegria e conquistas! Um abraço da ON.")+'">Enviar parabéns</a>':'')+'</div>').join("");
  m.innerHTML='<div class="bx" style="text-align:center"><div style="font-size:42px">🎉🎂🎉</div><h3 style="font-size:24px;color:var(--y);margin:8px 0">Hoje é dia de comemorar!</h3><p class="dm" style="margin-bottom:14px">Confira quem está fazendo aniversário hoje e deixe seu carinho.</p>'+itens+'<button class="g w" onclick="this.closest(\'.md\').remove()">Continuar</button></div>';
