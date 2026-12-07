@@ -249,7 +249,7 @@ V.loja=()=>{
  '<h3 style="margin-bottom:8px">Aguardando retirada ('+LJ.pedidos.length+')</h3>'+
  (LJ.pedidos.map(p=>'<div class="cd"><div class="sp"><b>'+esc(p.aluno_nome||"Aluno")+'</b><b class="y">'+R(p.preco*p.qtd)+'</b></div><div>'+p.qtd+'x '+esc(p.nome)+'</div><div class="dm">Pedido '+ljHora(p.criado)+' · reservado até '+ljHora(p.expira)+'</div><div class="row"><button class="b s" onclick="ljEntregar(\''+p.id+'\')">Receber e entregar</button><button class="g s" onclick="ljCancelar(\''+p.id+'\')">Cancelar</button></div></div>').join("")||'<p class="dm">Nenhum pedido aguardando.</p>')+
  '<h3 style="margin:16px 0 8px">Produtos e estoque</h3>'+
- (LJ.produtos.map(p=>'<div class="cd"><div style="display:flex;gap:12px">'+(p.foto?'<img src="'+p.foto+'" style="width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none">':"")+'<div style="flex:1"><div class="sp"><b>'+esc(p.nome)+'</b><b class="y">'+R(p.preco)+'</b></div><div class="dm">'+esc(p.categoria||"")+(p.descricao?" · "+esc(p.descricao):"")+'</div><span class="t '+(p.estoque<1?"er":p.estoque<=3?"wa":"ok")+'">'+p.estoque+' disponível(is)</span>'+(p.ativo?"":' <span class="t wa">Oculto no app</span>')+'</div></div><div class="row"><button class="b s" onclick="ljBalcao(\''+p.id+'\')">Vender no balcão</button><button class="g s" onclick="ljProduto(\''+p.id+'\')">Editar / estoque</button><label class="g s" style="margin:0;color:var(--tx)">Foto<input type="file" accept="image/*" hidden onchange="ljFoto(\''+p.id+'\',this)"></label><button class="g s" onclick="ljAtivo(\''+p.id+'\','+(p.ativo?0:1)+')">'+(p.ativo?"Ocultar":"Mostrar")+'</button><button class="g s" onclick="ljExcluir(\''+p.id+'\')">Excluir</button></div></div>').join("")||'<p class="dm">Cadastre o primeiro produto. Para roupas, cadastre um por tamanho (ex.: Camiseta ON - M).</p>')+
+ (LJ.produtos.map(p=>'<div class="cd"><div style="display:flex;gap:12px">'+(p.foto?'<img class="ljz" src="'+p.foto+'" style="cursor:zoom-in;width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none">':"")+'<div style="flex:1"><div class="sp"><b>'+esc(p.nome)+'</b><b class="y">'+R(p.preco)+'</b></div><div class="dm">'+esc(p.categoria||"")+(p.descricao?" · "+esc(p.descricao):"")+'</div><span class="t '+(p.estoque<1?"er":p.estoque<=3?"wa":"ok")+'">'+p.estoque+' disponível(is)</span>'+(p.ativo?"":' <span class="t wa">Oculto no app</span>')+'</div></div><div class="row"><button class="b s" onclick="ljBalcao(\''+p.id+'\')">Vender no balcão</button><button class="g s" onclick="ljProduto(\''+p.id+'\')">Editar / estoque</button><button class="g s" onclick="ljAtivo(\''+p.id+'\','+(p.ativo?0:1)+')">'+(p.ativo?"Ocultar":"Mostrar")+'</button><button class="g s" onclick="ljExcluir(\''+p.id+'\')">Excluir</button></div></div>').join("")||'<p class="dm">Cadastre o primeiro produto. Para roupas, cadastre um por tamanho (ex.: Camiseta ON - M).</p>')+
  '<h3 style="margin:16px 0 8px">Vendas da loja</h3><div class="gr"><div class="cd"><div class="sm">Hoje</div><div class="big y" style="font-size:24px">'+tot(v=>ljDia(v.fechado)===h)+'</div></div><div class="cd"><div class="sm">Mês atual</div><div class="big y" style="font-size:24px">'+tot(v=>ljDia(v.fechado).slice(0,7)===h.slice(0,7))+'</div></div></div>'+
  LJ.vendas.slice(0,30).map(v=>'<div class="cd sp"><div><b>'+v.qtd+'x '+esc(v.nome)+'</b><div class="dm">'+ljHora(v.fechado)+' · '+esc(v.aluno_nome||"Balcão")+' · '+esc(v.forma||"")+'</div></div><b class="y">'+R(v.preco*v.qtd)+'</b></div>').join("")+
  '<div class="cd"><b>Ajustes da loja</b><div class="dm" style="margin:6px 0">Reserva não retirada em '+LJ.horas+' hora(s) volta sozinha ao estoque.</div><div class="row"><button class="g s" onclick="ljHoras()">Mudar prazo</button><button class="g s" onclick="ljAlerta()">Ativar alerta de pedidos</button></div></div>';
@@ -266,14 +266,27 @@ async function ljCarregar(){
 }
 const ljAcao=async(rota,dados,msg)=>{try{await post(rota,dados);if(msg)toast(msg)}catch(e){alert(e)}ljT=0;await ljCarregar()};
 
+// ---- INÍCIO: cadastro/edição de produto com foto ----
+async function ljPreparaFoto(arq){
+ let b;
+ for(const[max,q]of[[900,.74],[800,.68],[640,.65],[480,.65]]){b=await comprime(arq,max,q);if(b.size<=110000)break}
+ return new Promise((ok,er)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>er("Falha ao ler a foto");r.readAsDataURL(b)})
+}
 function ljProduto(id){
  const p=id?LJ.produtos.find(x=>x.id===id):{categoria:"Bebidas",estoque:0};
- form(id?"Editar produto":"Novo produto",[["nome","Nome do produto"],["categoria","Categoria","sel",LJ_CATS.map(c=>[c,c])],["preco","Preço (R$)","number"],["estoque","Disponível para venda (sem contar os reservados)","number"],["descricao","Descrição (sabor, tamanho, cor...)"]],p,async o=>{if(id){o.id=id;o.estoque_antes=p.estoque}await post("/admin/loja/produto",o);ljDepois()})
+ let pid=id,antes=p.estoque,f;
+ form(id?"Editar produto":"Novo produto",[["nome","Nome do produto"],["categoria","Categoria","sel",LJ_CATS.map(c=>[c,c])],["preco","Preço (R$)","number"],["estoque","Disponível para venda (sem contar os reservados)","number"],["descricao","Descrição (sabor, tamanho, cor...)"]],p,async o=>{
+  const arq=f.elements.ljarq.files[0],foto=arq?await ljPreparaFoto(arq):null;
+  if(pid){o.id=pid;o.estoque_antes=antes}
+  const r=await post("/admin/loja/produto",o);
+  pid=pid||r.id;antes=o.estoque;
+  if(foto){if(!pid)throw"Produto salvo, mas a foto exige o worker novo. Publique o worker.js e envie a foto em Editar.";await post("/admin/loja/foto",{id:pid,foto})}
+  ljDepois()
+ });
+ f=[...document.querySelectorAll(".md form")].pop();
+ f.querySelector(".row").insertAdjacentHTML("beforebegin",'<label>Foto do produto</label>'+(p.foto?'<img class="ljz" src="'+p.foto+'" alt="Foto atual" style="display:block;width:110px;height:110px;object-fit:cover;border-radius:12px;margin:6px 0;cursor:zoom-in">':"")+'<input type="file" name="ljarq" accept="image/*">')
 }
-function ljFoto(id,inp){
- const f=inp.files[0];if(!f)return;
- comprime(f,480,.72).then(b=>{const r=new FileReader();r.onload=()=>ljAcao("/admin/loja/foto",{id,foto:r.result},"Foto salva");r.readAsDataURL(b)}).catch(alert)
-}
+// ---- FIM: cadastro/edição de produto com foto ----
 function ljEntregar(id){
  const p=LJ.pedidos.find(x=>x.id===id);if(!p)return;
  form("Receber "+R(p.preco*p.qtd),[["forma","Pago na maquininha / recepção","sel",LJ_FORMAS.map(c=>[c,c])]],{forma:"Débito"},async o=>{await post("/admin/loja/entregar",{id,forma:o.forma});toast("Venda registrada");ljDepois()})
@@ -317,7 +330,7 @@ setInterval(ljVigiar,2e4);
 const ljIrOriginal=ir;
 ir=function(a){
  ljIrOriginal(a);
- if(a==="inicio"){const m=document.querySelector("main"),alvo=m&&m.querySelector(".reception-cta");if(alvo)alvo.insertAdjacentHTML("beforebegin",'<button class="cd mi" onclick="irTab(\'loja\')">'+ic("bag")+'<span>Loja ON · pedidos e estoque</span></button>')}
+ if(a==="inicio"){const m=document.querySelector("main"),alvo=m&&m.querySelector(".reception-cta");if(alvo)alvo.insertAdjacentHTML("beforebegin",'<button class="reception-cta" onclick="irTab(\'loja\')"><span class="rc-icon">🛍</span><span>LOJA ON · PEDIDOS<small>Pedidos, produtos e estoque</small></span></button>')}
  if(a==="loja"&&Date.now()-ljT>5000)ljCarregar();
  if(!ljVistos)ljVigiar()
 };
@@ -330,4 +343,25 @@ maisMenu=function(){
 if(location.hash==="#loja")aba="loja";
 </script>
 <!-- ===================== FIM LOJA (GESTOR) ===================== -->
+<!-- ===================== INÍCIO AJUSTES TELA INICIAL (GESTOR) ===================== -->
+<style>
+/* 4 fotos paradas, lado a lado */
+.car{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:2px 0 14px;padding:0;overflow:visible}
+.car img{width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;border-radius:12px;cursor:zoom-in}
+.dots{display:none}
+</style>
+<script>
+// desliga a passagem automática das fotos
+ligaCarrossel=function(){clearInterval(carT)};
+clearInterval(carT);
+// ---- toque na foto para ampliar ----
+function ljZoom(src){
+ const m=document.createElement("div");m.className="md";m.style.cssText="background:rgba(0,0,0,.94);z-index:60;flex-direction:column;gap:14px;cursor:zoom-out";
+ const i=document.createElement("img");i.src=src;i.alt="Foto ampliada";i.style.cssText="width:100%;max-width:640px;max-height:82vh;object-fit:contain;border-radius:12px";
+ const b=document.createElement("button");b.className="b";b.textContent="Fechar";
+ m.append(i,b);m.onclick=()=>m.remove();document.body.appendChild(m)
+}
+document.addEventListener("click",e=>{const i=e.target.closest(".car img, img.ljz");if(i)ljZoom(i.src)});
+</script>
+<!-- ===================== FIM AJUSTES TELA INICIAL (GESTOR) ===================== -->
 </body></html>
