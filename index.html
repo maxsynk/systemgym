@@ -233,4 +233,101 @@ async function imp(){try{const j=JSON.parse($("#im").value);const r=await post("
 async function sumidos(){try{const L=await api("/admin/sumidos");const m=document.createElement("div");m.className="md";m.innerHTML='<div class="bx"><h3>Sem treinar há 14+ dias</h3>'+(L.map(a=>'<div class="cd sp"><div><b>'+esc(a.nome)+'</b><div class="dm">Último treino: '+(a.ultimo?fd(a.ultimo):"nunca")+'</div></div><a class="b s" style="text-decoration:none" target="_blank" href="'+wa(a.whats,"Oi "+a.nome.split(" ")[0]+"! Sentimos sua falta na ON 💪 Bora voltar a treinar?")+'">Chamar</a></div>').join("")||'<p class="dm">Todo mundo treinando! 🎉</p>')+'<button class="g w" onclick="this.closest(\'.md\').remove()">Fechar</button></div>';document.body.appendChild(m)}catch(e){alert(e)}}
 if(location.hash&&V[location.hash.slice(1)])aba=location.hash.slice(1);
 (async()=>{if(TK)try{await recarregar();return}catch{}login()})();
-</script></body></html>
+</script>
+<!-- ===================== INÍCIO LOJA (GESTOR) ===================== -->
+<script>
+let LJ={produtos:[],vendas:[],pedidos:[],horas:12},ljVistos=null,ljAudio=null,ljBusy=false,ljT=0,ljErro="";
+const LJ_CATS=["Bebidas","Marmitas fitness","Suplementos","Coqueteleiras","Vestuário","Outros"],LJ_FORMAS=["Débito","Crédito","PIX","Dinheiro"];
+IC.bag='<path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 016 0v2"/>';
+MAIS.push("loja");
+const ljDia=t=>new Date(t-108e5).toISOString().slice(0,10),ljHora=t=>{const s=new Date(t-108e5).toISOString();return fd(s.slice(0,10)).slice(0,5)+" "+s.slice(11,16)};
+
+V.loja=()=>{
+ const h=hoje(),tot=f=>R(LJ.vendas.filter(f).reduce((s,v)=>s+v.preco*v.qtd,0));
+ return'<div class="sp"><h2>Loja</h2><button class="b s" onclick="ljProduto()">+ Produto</button></div>'+
+ (ljErro?'<p style="color:var(--er)">'+esc(ljErro)+'</p>':"")+
+ '<h3 style="margin-bottom:8px">Aguardando retirada ('+LJ.pedidos.length+')</h3>'+
+ (LJ.pedidos.map(p=>'<div class="cd"><div class="sp"><b>'+esc(p.aluno_nome||"Aluno")+'</b><b class="y">'+R(p.preco*p.qtd)+'</b></div><div>'+p.qtd+'x '+esc(p.nome)+'</div><div class="dm">Pedido '+ljHora(p.criado)+' · reservado até '+ljHora(p.expira)+'</div><div class="row"><button class="b s" onclick="ljEntregar(\''+p.id+'\')">Receber e entregar</button><button class="g s" onclick="ljCancelar(\''+p.id+'\')">Cancelar</button></div></div>').join("")||'<p class="dm">Nenhum pedido aguardando.</p>')+
+ '<h3 style="margin:16px 0 8px">Produtos e estoque</h3>'+
+ (LJ.produtos.map(p=>'<div class="cd"><div style="display:flex;gap:12px">'+(p.foto?'<img src="'+p.foto+'" style="width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none">':"")+'<div style="flex:1"><div class="sp"><b>'+esc(p.nome)+'</b><b class="y">'+R(p.preco)+'</b></div><div class="dm">'+esc(p.categoria||"")+(p.descricao?" · "+esc(p.descricao):"")+'</div><span class="t '+(p.estoque<1?"er":p.estoque<=3?"wa":"ok")+'">'+p.estoque+' disponível(is)</span>'+(p.ativo?"":' <span class="t wa">Oculto no app</span>')+'</div></div><div class="row"><button class="b s" onclick="ljBalcao(\''+p.id+'\')">Vender no balcão</button><button class="g s" onclick="ljProduto(\''+p.id+'\')">Editar / estoque</button><label class="g s" style="margin:0;color:var(--tx)">Foto<input type="file" accept="image/*" hidden onchange="ljFoto(\''+p.id+'\',this)"></label><button class="g s" onclick="ljAtivo(\''+p.id+'\','+(p.ativo?0:1)+')">'+(p.ativo?"Ocultar":"Mostrar")+'</button><button class="g s" onclick="ljExcluir(\''+p.id+'\')">Excluir</button></div></div>').join("")||'<p class="dm">Cadastre o primeiro produto. Para roupas, cadastre um por tamanho (ex.: Camiseta ON - M).</p>')+
+ '<h3 style="margin:16px 0 8px">Vendas da loja</h3><div class="gr"><div class="cd"><div class="sm">Hoje</div><div class="big y" style="font-size:24px">'+tot(v=>ljDia(v.fechado)===h)+'</div></div><div class="cd"><div class="sm">Mês atual</div><div class="big y" style="font-size:24px">'+tot(v=>ljDia(v.fechado).slice(0,7)===h.slice(0,7))+'</div></div></div>'+
+ LJ.vendas.slice(0,30).map(v=>'<div class="cd sp"><div><b>'+v.qtd+'x '+esc(v.nome)+'</b><div class="dm">'+ljHora(v.fechado)+' · '+esc(v.aluno_nome||"Balcão")+' · '+esc(v.forma||"")+'</div></div><b class="y">'+R(v.preco*v.qtd)+'</b></div>').join("")+
+ '<div class="cd"><b>Ajustes da loja</b><div class="dm" style="margin:6px 0">Reserva não retirada em '+LJ.horas+' hora(s) volta sozinha ao estoque.</div><div class="row"><button class="g s" onclick="ljHoras()">Mudar prazo</button><button class="g s" onclick="ljAlerta()">Ativar alerta de pedidos</button></div></div>';
+};
+
+const ljDepois=()=>{ljT=0;setTimeout(ljCarregar,50)};
+let ljDeNovo=false;
+async function ljCarregar(){
+ if(ljBusy){ljDeNovo=true;return}
+ if(!TK)return;ljBusy=true;
+ try{LJ=await api("/admin/loja");ljErro="";ljT=Date.now();ljAvisar(LJ.pedidos)}catch(e){ljErro=String(e);ljT=Date.now()}finally{ljBusy=false}
+ if(TK&&db&&aba==="loja"&&!document.querySelector(".md")&&!campoAtivo()){const y=window.scrollY;ljIrOriginal("loja");window.scrollTo(0,y)}
+ if(ljDeNovo){ljDeNovo=false;ljCarregar()}
+}
+const ljAcao=async(rota,dados,msg)=>{try{await post(rota,dados);if(msg)toast(msg)}catch(e){alert(e)}ljT=0;await ljCarregar()};
+
+function ljProduto(id){
+ const p=id?LJ.produtos.find(x=>x.id===id):{categoria:"Bebidas",estoque:0};
+ form(id?"Editar produto":"Novo produto",[["nome","Nome do produto"],["categoria","Categoria","sel",LJ_CATS.map(c=>[c,c])],["preco","Preço (R$)","number"],["estoque","Disponível para venda (sem contar os reservados)","number"],["descricao","Descrição (sabor, tamanho, cor...)"]],p,async o=>{if(id){o.id=id;o.estoque_antes=p.estoque}await post("/admin/loja/produto",o);ljDepois()})
+}
+function ljFoto(id,inp){
+ const f=inp.files[0];if(!f)return;
+ comprime(f,480,.72).then(b=>{const r=new FileReader();r.onload=()=>ljAcao("/admin/loja/foto",{id,foto:r.result},"Foto salva");r.readAsDataURL(b)}).catch(alert)
+}
+function ljEntregar(id){
+ const p=LJ.pedidos.find(x=>x.id===id);if(!p)return;
+ form("Receber "+R(p.preco*p.qtd),[["forma","Pago na maquininha / recepção","sel",LJ_FORMAS.map(c=>[c,c])]],{forma:"Débito"},async o=>{await post("/admin/loja/entregar",{id,forma:o.forma});toast("Venda registrada");ljDepois()})
+}
+function ljBalcao(id){
+ const p=LJ.produtos.find(x=>x.id===id);
+ form("Venda no balcão: "+esc(p.nome),[["qtd","Quantidade","number"],["forma","Forma de pagamento","sel",LJ_FORMAS.map(c=>[c,c])]],{qtd:1,forma:"Débito"},async o=>{await post("/admin/loja/balcao",{produto:id,qtd:o.qtd,forma:o.forma});toast("Venda registrada");ljDepois()})
+}
+const ljCancelar=id=>{if(confirm("Cancelar a reserva e devolver ao estoque?"))ljAcao("/admin/loja/cancelar",{id},"Reserva cancelada")};
+const ljAtivo=(id,ativo)=>ljAcao("/admin/loja/ativo",{id,ativo});
+const ljExcluir=id=>{if(confirm("Excluir este produto?"))ljAcao("/admin/loja/excluir",{id},"Produto excluído")};
+const ljHoras=()=>form("Prazo da reserva",[["horas","Horas até expirar (1 a 72)","number"]],{horas:LJ.horas},async o=>{await post("/admin/loja/horas",o);ljDepois()});
+
+// ---- aviso de pedido novo (funciona com o painel aberto) ----
+document.addEventListener("click",()=>{try{ljAudio=ljAudio||new AudioContext();ljAudio.resume()}catch{}});
+function ljBip(){try{[0,.25].forEach(t=>{const o=ljAudio.createOscillator(),g=ljAudio.createGain(),i=ljAudio.currentTime+t;o.frequency.value=880;g.gain.value=.25;o.connect(g);g.connect(ljAudio.destination);o.start(i);o.stop(i+.18)})}catch{}}
+async function ljAlerta(){try{const r=await Notification.requestPermission();ljBip();toast(r==="granted"?"Alerta ativado":"Notificação bloqueada no navegador")}catch{alert("Este navegador não permite notificações")}}
+function ljAvisar(lista){
+ const novos=ljVistos?lista.filter(p=>!ljVistos.has(p.id)):[];
+ ljVistos=new Set([...(ljVistos||[]),...lista.map(p=>p.id)]);
+ if(novos.length){
+  const txt=(novos[0].aluno_nome||"Aluno")+": "+novos[0].qtd+"x "+novos[0].nome+(novos.length>1?" (+"+(novos.length-1)+")":"");
+  toast("Novo pedido! "+txt);ljBip();
+  try{if(Notification.permission==="granted")navigator.serviceWorker.ready.then(r=>r.showNotification("Novo pedido na loja",{body:txt}))}catch{}
+ }
+ ljSelo(lista.length)
+}
+function ljSelo(n){
+ let e=document.getElementById("ljselo");
+ if(!n||!TK){if(e)e.remove();return}
+ if(!e){e=document.createElement("button");e.id="ljselo";e.className="b s";e.style.cssText="position:fixed;left:12px;bottom:84px;z-index:39";e.onclick=()=>irTab("loja");document.body.appendChild(e)}
+ e.textContent="🛍 "+n+" pedido(s) para retirar"
+}
+async function ljVigiar(){
+ if(!TK){ljSelo(0);ljVistos=null;return}
+ try{const r=await api("/admin/loja/pendentes");const mudou=r.pedidos.map(p=>p.id).join()!==LJ.pedidos.map(p=>p.id).join();ljAvisar(r.pedidos);if(mudou&&aba==="loja")ljCarregar()}catch{}
+}
+setInterval(ljVigiar,2e4);
+
+// ---- encaixa a loja no painel (menu, início e navegação) ----
+const ljIrOriginal=ir;
+ir=function(a){
+ ljIrOriginal(a);
+ if(a==="inicio"){const m=document.querySelector("main"),alvo=m&&m.querySelector(".reception-cta");if(alvo)alvo.insertAdjacentHTML("beforebegin",'<button class="cd mi" onclick="irTab(\'loja\')">'+ic("bag")+'<span>Loja ON · pedidos e estoque</span></button>')}
+ if(a==="loja"&&Date.now()-ljT>5000)ljCarregar();
+ if(!ljVistos)ljVigiar()
+};
+const ljMenuOriginal=maisMenu;
+maisMenu=function(){
+ ljMenuOriginal();
+ const t=[...document.querySelectorAll(".md h3")].find(h=>h.textContent==="Mais");if(!t)return;
+ const b=document.createElement("button");b.className="cd mi";b.innerHTML=ic("bag")+"<span>Loja</span>";b.onclick=()=>{t.closest(".md").remove();irTab("loja")};t.after(b)
+};
+if(location.hash==="#loja")aba="loja";
+</script>
+<!-- ===================== FIM LOJA (GESTOR) ===================== -->
+</body></html>
