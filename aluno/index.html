@@ -29,7 +29,7 @@ const u8=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Ma
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 
 const proxData=dia=>{let d=new Date(hoje()+"T12:00:00Z");while(d.getUTCDay()!=dia)d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10)};
-const VERSAO="3.2";
+const VERSAO="3.4";
 function comprime(file,max=1280,q=.78){return new Promise((ok,er)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):er("Falha ao processar a foto"),"image/jpeg",q)};im.onerror=()=>er("Arquivo de imagem inválido");im.src=u})}
 function qrSvg(text){const data=[...new TextEncoder().encode(text)],P=[[1,16,10],[2,28,16],[3,44,26]],pr=P.find(p=>data.length<=p[1]-2);if(!pr)return"";
 const [ver,dcw,ecw]=pr,N=17+4*ver,bits=[],put=(v,n)=>{for(let i=n-1;i>=0;i--)bits.push((v>>i)&1)};
@@ -219,4 +219,79 @@ function ljZoom(src){
 document.addEventListener("click",e=>{const i=e.target.closest(".car img, img.ljz");if(i)ljZoom(i.src)});
 </script>
 <!-- ===================== FIM AJUSTES TELA INICIAL (ALUNO) ===================== -->
+<!-- ===================== INÍCIO DESAFIO ON (ALUNO) — Fase 4B ===================== -->
+<script>
+let DS=null,dsT=0,dsBusy=false,dsDono="",dsErro="";
+const dsDias=(a,b)=>Math.round((Date.parse(b+"T12:00:00Z")-Date.parse(a+"T12:00:00Z"))/864e5);
+const dsMed=p=>p==1?"🥇":p==2?"🥈":p==3?"🥉":p+"º";
+const dsPts=n=>n+(n==1?" dia":" dias");
+const dsPrazo=d=>{const h=hoje();if(d.sit=="futuro"){const n=dsDias(h,d.inicio);return"Começa "+(n==1?"amanhã":"em "+n+" dias")}if(d.sit=="encerrado")return"Terminou em "+fd(d.fim);const n=dsDias(h,d.fim);return n<=0?"Último dia!":n==1?"Termina amanhã":"Faltam "+n+" dias"};
+
+const dsCard=d=>{
+ const tag=d.sit=="ativo"?'<span class="t ok">Em andamento</span>':d.sit=="futuro"?'<span class="t wa">Em breve</span>':'<span class="t" style="color:var(--dm)">Encerrado</span>',
+  fim=d.sit=="encerrado",eu=d.eu;
+ return'<div class="cd"'+(d.inscrito&&!fim?' style="border-color:var(--y)"':"")+'>'+
+  '<div class="sp"><b style="font-size:17px">'+esc(d.nome)+'</b>'+tag+'</div>'+
+  '<div class="dm" style="margin:4px 0">'+fd(d.inicio).slice(0,5)+" a "+fd(d.fim).slice(0,5)+" · "+dsPrazo(d)+'</div>'+
+  (d.descricao?'<div style="margin:8px 0">'+esc(d.descricao)+'</div>':"")+
+  (d.premio?'<div class="dm" style="margin:6px 0">🎁 Prêmio: <b class="y">'+esc(d.premio)+'</b></div>':"")+
+  '<div class="dm">'+(d.meta?"Meta: "+d.meta+" treinos · ":"")+d.participantes+(d.participantes==1?" participante":" participantes")+'</div>'+
+  (d.inscrito&&eu&&d.sit!="futuro"?'<div style="margin:12px 0 4px"><div class="sp"><b>'+(fim?"Seu resultado: ":"Você: ")+eu.pos+"º lugar</b><b class=\"y\">"+dsPts(eu.pts)+'</b></div>'+(d.meta?'<div class="ft" style="margin-top:8px"><i style="width:'+Math.min(100,Math.round(eu.pts/d.meta*100))+'%"></i></div><div class="dm" style="margin-top:4px">'+Math.min(eu.pts,d.meta)+" de "+d.meta+" treinos"+(eu.pts>=d.meta?" · meta batida! 💪":"")+'</div>':"")+'</div>':"")+
+  (d.inscrito&&d.sit=="futuro"?'<div class="dm" style="margin-top:8px;color:var(--y)">✔ Você está inscrito</div>':"")+
+  (d.top.length?'<div style="margin-top:12px"><div class="dm" style="margin-bottom:2px">Ranking · 1 ponto por dia treinado</div>'+d.top.map(x=>'<div class="sp" style="padding:8px 0;border-top:1px solid var(--bd);'+(x.eu?"color:var(--y);font-weight:700":"")+'"><span>'+dsMed(x.pos)+" "+esc(x.nome)+(x.eu?" (você)":"")+'</span><span>'+dsPts(x.pts)+'</span></div>').join("")+'</div>':"")+
+  (fim?"":d.inscrito?'<button class="g s" style="margin-top:12px" onclick="dsSair(\''+d.id+'\')">Sair do desafio</button>':'<button class="b w" style="margin-top:12px" onclick="dsEntrar(\''+d.id+'\',this)">Participar</button>')+
+ '</div>'
+};
+
+V.desafio=()=>{
+ const voltar='<button class="g s" style="margin-bottom:12px" onclick="irTab(\'inicio\')">‹ Início</button>';
+ if(!DS)return voltar+'<h2>Desafio ON 🏆</h2><p class="dm">'+esc(dsErro||"Carregando...")+'</p>';
+ const ab=DS.desafios.filter(d=>d.sit!="encerrado"),enc=DS.desafios.filter(d=>d.sit=="encerrado");
+ return voltar+'<h2>Desafio ON 🏆</h2><p class="dm" style="margin-bottom:12px">Cada dia que você treina vale 1 ponto. Entre em um desafio e dispute o ranking com a galera da academia.</p>'+
+  (ab.length?ab.map(dsCard).join(""):'<div class="cd"><p class="dm">Nenhum desafio aberto no momento. Quando a academia criar um, você recebe um aviso.</p></div>')+
+  (enc.length?'<h3 style="margin:16px 0 8px">Encerrados</h3>'+enc.map(dsCard).join(""):"")
+};
+
+// Atalho na tela inicial (mostra a sua posição quando você participa)
+function dsCardHTML(){
+ let t="Desafio ON",s="Toque para ver os desafios da academia",dest=false;
+ if(DS){
+  const at=DS.desafios.filter(d=>d.sit=="ativo"),meu=at.find(d=>d.inscrito&&d.eu),livre=at.find(d=>!d.inscrito);
+  if(meu){t=meu.nome;s="Você está em "+meu.eu.pos+"º lugar · "+dsPts(meu.eu.pts)+" · "+dsPrazo(meu)}
+  else if(livre){t=livre.nome;s="Desafio aberto — toque para participar";dest=true}
+  else s=DS.desafios.some(d=>d.sit=="futuro")?"Um desafio vai começar em breve":"Nenhum desafio no momento"
+ }
+ return'<button id="dsCard" class="cd" style="width:100%;text-align:left;margin:0 0 12px;display:flex;align-items:center;gap:14px;color:var(--tx);font:600 14px Inter;cursor:pointer'+(dest?";border-color:var(--y)":"")+'" onclick="irTab(\'desafio\')"><i class="fa-solid fa-trophy" style="font-size:28px;color:var(--y)"></i><span style="flex:1"><b>'+esc(t)+'</b><br><span class="dm" style="font-weight:500">'+esc(s)+'</span></span><i class="fa-solid fa-chevron-right dm"></i></button>'
+}
+const dsIrBase=ir;
+function dsPintar(){
+ if(!D)return;
+ if(aba==="desafio"&&!document.querySelector(".md")&&!campoAtivo()){const y=window.scrollY;dsIrBase("desafio");window.scrollTo(0,y)}
+ else if(aba==="inicio"){const e=document.getElementById("dsCard");if(e)e.outerHTML=dsCardHTML()}
+}
+async function dsCarregar(){
+ if(!TK||dsBusy)return;dsBusy=true;
+ try{DS=await api("/aluno/desafio");dsErro=""}catch(e){if(e!=="sessao")dsErro=String(e)}finally{dsBusy=false;dsT=Date.now()}
+ dsPintar()
+}
+async function dsEntrar(id,b){
+ if(!confirm("Participar deste desafio? Seus treinos desde o início do desafio já contam, e seu nome aparece no ranking."))return;
+ b.disabled=true;
+ try{await post("/aluno/desafio/entrar",{id});toast("Você está dentro! 💪")}catch(e){if(e!="sessao")alert(e)}
+ dsT=0;await dsCarregar()
+}
+async function dsSair(id){
+ if(!confirm("Sair do desafio? Você deixa de aparecer no ranking."))return;
+ try{await post("/aluno/desafio/sair",{id});toast("Você saiu do desafio")}catch(e){if(e!="sessao")alert(e)}
+ dsT=0;await dsCarregar()
+}
+ir=function(a){
+ const dono=(D&&D.aluno&&D.aluno.id)||"";
+ if(dono!==dsDono){dsDono=dono;DS=null;dsT=0}
+ dsIrBase(a);
+ if(a==="inicio"){const at=document.querySelector(".atalhos");if(at)at.insertAdjacentHTML("afterend",dsCardHTML())}
+ if((a==="desafio"&&Date.now()-dsT>5000)||(a==="inicio"&&Date.now()-dsT>30000))dsCarregar()
+};
+</script>
+<!-- ===================== FIM DESAFIO ON (ALUNO) ===================== -->
 </body></html>
