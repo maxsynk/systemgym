@@ -236,7 +236,7 @@ if(location.hash&&V[location.hash.slice(1)])aba=location.hash.slice(1);
 </script>
 <!-- ===================== INÍCIO LOJA (GESTOR) ===================== -->
 <script>
-let LJ={produtos:[],vendas:[],pedidos:[],horas:12},ljVistos=null,ljAudio=null,ljBusy=false,ljT=0,ljErro="";
+let LJ={produtos:[],vendas:[],pedidos:[],horas:12},ljVistos=null,ljAudio=null,ljBusy=false,ljT=0,ljErro="",ljCat="";
 const LJ_CATS=["Bebidas","Marmitas fitness","Suplementos","Coqueteleiras","Vestuário","Outros"],LJ_FORMAS=["Débito","Crédito","PIX","Dinheiro"];
 IC.bag='<path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 016 0v2"/>';
 MAIS.push("loja");
@@ -248,8 +248,9 @@ V.loja=()=>{
  (ljErro?'<p style="color:var(--er)">'+esc(ljErro)+'</p>':"")+
  '<h3 style="margin-bottom:8px">Aguardando retirada ('+LJ.pedidos.length+')</h3>'+
  (LJ.pedidos.map(p=>'<div class="cd"><div class="sp"><b>'+esc(p.aluno_nome||"Aluno")+'</b><b class="y">'+R(p.preco*p.qtd)+'</b></div><div>'+p.qtd+'x '+esc(p.nome)+'</div><div class="dm">Pedido '+ljHora(p.criado)+' · reservado até '+ljHora(p.expira)+'</div><div class="row"><button class="b s" onclick="ljEntregar(\''+p.id+'\')">Receber e entregar</button><button class="g s" onclick="ljCancelar(\''+p.id+'\')">Cancelar</button></div></div>').join("")||'<p class="dm">Nenhum pedido aguardando.</p>')+
+ '<div class="row" style="margin-bottom:10px">'+["Todos"].concat([...new Set(LJ.produtos.map(p=>p.categoria||"Outros"))]).map((c,i)=>'<button class="'+((i===0?!ljCat:ljCat===c)?"b":"g")+' s" onclick="ljFiltrar('+(i-1)+')">'+esc(c)+'</button>').join("")+'</div>'+
  '<h3 style="margin:16px 0 8px">Produtos e estoque</h3>'+
- (LJ.produtos.map(p=>'<div class="cd"><div style="display:flex;gap:12px">'+(p.foto?'<img class="ljz" src="'+p.foto+'" style="cursor:zoom-in;width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none">':"")+'<div style="flex:1"><div class="sp"><b>'+esc(p.nome)+'</b><b class="y">'+R(p.preco)+'</b></div><div class="dm">'+esc(p.categoria||"")+(p.descricao?" · "+esc(p.descricao):"")+'</div><span class="t '+(p.estoque<1?"er":p.estoque<=3?"wa":"ok")+'">'+p.estoque+' disponível(is)</span>'+(p.ativo?"":' <span class="t wa">Oculto no app</span>')+'</div></div><div class="row"><button class="b s" onclick="ljBalcao(\''+p.id+'\')">Vender no balcão</button><button class="g s" onclick="ljProduto(\''+p.id+'\')">Editar / estoque</button><button class="g s" onclick="ljAtivo(\''+p.id+'\','+(p.ativo?0:1)+')">'+(p.ativo?"Ocultar":"Mostrar")+'</button><button class="g s" onclick="ljExcluir(\''+p.id+'\')">Excluir</button></div></div>').join("")||'<p class="dm">Cadastre o primeiro produto. Para roupas, cadastre um por tamanho (ex.: Camiseta ON - M).</p>')+
+ (LJ.produtos.filter(p=>!ljCat||(p.categoria||"Outros")===ljCat).map(p=>'<div class="cd"><div style="display:flex;gap:12px">'+(p.foto?'<img class="ljz" src="'+p.foto+'" style="cursor:zoom-in;width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none">':"")+'<div style="flex:1"><div class="sp"><b>'+esc(p.nome)+'</b><b class="y">'+R(p.preco)+'</b></div><div class="dm">'+esc(p.categoria||"")+(p.descricao?" · "+esc(p.descricao):"")+'</div><span class="t '+(p.estoque<1?"er":p.estoque<=3?"wa":"ok")+'">'+p.estoque+' disponível(is)</span>'+(p.ativo?"":' <span class="t wa">Oculto no app</span>')+'</div></div><div class="row"><button class="b s" onclick="ljBalcao(\''+p.id+'\')">Vender no balcão</button><button class="g s" onclick="ljProduto(\''+p.id+'\')">Editar / estoque</button><button class="g s" onclick="ljAtivo(\''+p.id+'\','+(p.ativo?0:1)+')">'+(p.ativo?"Ocultar":"Mostrar")+'</button><button class="g s" onclick="ljExcluir(\''+p.id+'\')">Excluir</button></div></div>').join("")||'<p class="dm">Nenhum produto nesta categoria.</p>')+
  '<h3 style="margin:16px 0 8px">Vendas da loja</h3><div class="gr"><div class="cd"><div class="sm">Hoje</div><div class="big y" style="font-size:24px">'+tot(v=>ljDia(v.fechado)===h)+'</div></div><div class="cd"><div class="sm">Mês atual</div><div class="big y" style="font-size:24px">'+tot(v=>ljDia(v.fechado).slice(0,7)===h.slice(0,7))+'</div></div></div>'+
  LJ.vendas.slice(0,30).map(v=>'<div class="cd sp"><div><b>'+v.qtd+'x '+esc(v.nome)+'</b><div class="dm">'+ljHora(v.fechado)+' · '+esc(v.aluno_nome||"Balcão")+' · '+esc(v.forma||"")+'</div></div><b class="y">'+R(v.preco*v.qtd)+'</b></div>').join("")+
  '<div class="cd"><b>Ajustes da loja</b><div class="dm" style="margin:6px 0">Reserva não retirada em '+LJ.horas+' hora(s) volta sozinha ao estoque.</div><div class="row"><button class="g s" onclick="ljHoras()">Mudar prazo</button><button class="g s" onclick="ljAlerta()">Ativar alerta de pedidos</button></div></div>';
@@ -265,6 +266,7 @@ async function ljCarregar(){
  if(ljDeNovo){ljDeNovo=false;ljCarregar()}
 }
 const ljAcao=async(rota,dados,msg)=>{try{await post(rota,dados);if(msg)toast(msg)}catch(e){alert(e)}ljT=0;await ljCarregar()};
+function ljFiltrar(i){const cats=[...new Set(LJ.produtos.map(p=>p.categoria||"Outros"))];ljCat=i<0?"":cats[i];ir("loja")}
 
 // ---- INÍCIO: cadastro/edição de produto com foto ----
 async function ljPreparaFoto(arq){
@@ -364,70 +366,156 @@ function ljZoom(src){
 document.addEventListener("click",e=>{const i=e.target.closest(".car img, img.ljz");if(i)ljZoom(i.src)});
 </script>
 <!-- ===================== FIM AJUSTES TELA INICIAL (GESTOR) ===================== -->
-<!-- ===================== INÍCIO DESAFIO ON (GESTOR) — Fase 4B ===================== -->
+<!-- ===================== <!-- ===================== INÍCIO DESAFIO ON (GESTOR) — Fase 4B ===================== -->
 <script>
 let DES={desafios:[]},desBusy=false,desT=0,desErro="";
 IC.trophy='<path d="M8 4h8v5a4 4 0 01-8 0zM8 6H4.5a3 3 0 003.2 4M16 6h3.5a3 3 0 01-3.2 4M12 13v4M8.5 20h7M10 17h4"/>';
 MAIS.push("desafio");
+const DS_UNI={dias:"dias",checkins:"treinos",minutos:"min",km:"km",calorias:"kcal",passos:"passos",pontos:"pts"};
+const dsUni=d=>DS_UNI[d&&d.criterio]||DS_UNI.dias;
+const dsFmt=(n,u)=>{const v=Math.round((+n||0)*10)/10;return (Number.isInteger(v)?v:v.toFixed(1).replace(".",","))+" "+u};
 const desMed=p=>p==1?"🥇":p==2?"🥈":p==3?"🥉":p+"º";
 const desDias=(a,b)=>Math.round((Date.parse(b+"T12:00:00Z")-Date.parse(a+"T12:00:00Z"))/864e5);
 const desPrazo=d=>{const h=hoje();if(d.sit=="futuro"){const n=desDias(h,d.inicio);return"começa "+(n==1?"amanhã":"em "+n+" dias")}if(d.sit=="encerrado")return"terminou em "+fd(d.fim);const n=desDias(h,d.fim);return n<=0?"último dia":n==1?"termina amanhã":"faltam "+n+" dias"};
+const desCritNome={dias:"dias ativos",checkins:"check-ins",minutos:"minutos treinados",km:"distância (km)",calorias:"calorias",passos:"passos",pontos:"pontos de hustle"};
+const desMetricas=c=>{const it=[];if(c.minutos)it.push(c.minutos+" min");if(c.km)it.push((""+c.km).replace(".",",")+" km");if(c.calorias)it.push(c.calorias+" kcal");if(c.passos)it.push(Number(c.passos).toLocaleString("pt-BR")+" passos");return it.length?'<div class="dm">'+it.join(" · ")+'</div>':""};
 
 const desCard=d=>{
  const tag=d.sit=="ativo"?'<span class="t ok">Em andamento</span>':d.sit=="futuro"?'<span class="t wa">Em breve</span>':'<span class="t" style="color:var(--dm)">Encerrado</span>',
-  fim=d.sit=="encerrado",id="'"+d.id+"'";
+  fim=d.sit=="encerrado",u=dsUni(d);
  return'<div class="cd"><div class="sp"><b style="font-size:16px">'+esc(d.nome)+'</b>'+tag+'</div>'+
   '<div class="dm" style="margin:4px 0">'+fd(d.inicio).slice(0,5)+" a "+fd(d.fim).slice(0,5)+" · "+desPrazo(d)+'</div>'+
   (d.descricao?'<div style="margin:6px 0">'+esc(d.descricao)+'</div>':"")+
-  '<div class="dm">'+(d.meta?"Meta: "+d.meta+" treinos · ":"Sem meta · ")+d.ranking.length+(d.ranking.length==1?" participante":" participantes")+(d.premio?" · 🎁 "+esc(d.premio):"")+'</div>'+
-  (d.ranking.length?'<div style="margin-top:10px">'+d.ranking.slice(0,5).map(x=>'<div class="sp" style="padding:6px 0;border-top:1px solid var(--bd)"><span>'+desMed(x.pos)+" "+esc(x.nome)+'</span><b class="y">'+x.pts+(x.pts==1?" dia":" dias")+'</b></div>').join("")+'</div>':'<p class="dm" style="margin-top:8px">Ninguém inscrito ainda.</p>')+
-  '<div class="row" style="margin-top:10px"><button class="b s" onclick="desRank('+id+')">Ranking completo</button>'+(fim?"":'<button class="g s" onclick="desInscrever('+id+')">Inscrever alunos</button>')+'</div>'+
-  '<div class="row" style="margin-top:8px"><button class="g s" onclick="desForm('+id+')">Editar</button>'+(fim?'<button class="g s" onclick="desReabrir('+id+')">Reabrir</button>':'<button class="g s" onclick="desEncerrar('+id+')">Encerrar</button>')+'<button class="g s" onclick="desExcluir('+id+')">Excluir</button></div></div>'
+  '<div class="dm">Ranking: '+esc(desCritNome[d.criterio]||"dias ativos")+(d.meta?" · meta "+d.meta+" "+u:"")+" · "+d.ranking.length+(d.ranking.length==1?" participante":" participantes")+(d.premio?" · 🎁 "+esc(d.premio):"")+'</div>'+
+  (d.ranking.length?'<div style="margin-top:10px">'+d.ranking.slice(0,5).map(x=>'<div class="sp" style="padding:6px 0;border-top:1px solid var(--bd)"><span>'+desMed(x.pos)+" "+esc(x.nome)+'</span><b class="y">'+dsFmt(x.pts,u)+'</b></div>').join("")+'</div>':'<p class="dm" style="margin-top:8px">Ninguém inscrito ainda.</p>')+
+  '<div class="row" style="margin-top:10px"><button class="b s" onclick="desRank(\''+d.id+'\')">Ranking completo</button><button class="g s" onclick="desFeed(\''+d.id+'\')">📸 Feed ('+(d.checkins||0)+')</button>'+(fim?"":'<button class="g s" onclick="desInscrever(\''+d.id+'\')">Inscrever</button>')+'<button class="g s" onclick="desChat(\''+d.id+'\')">💬 Chat</button></div>'+
+  '<div class="row" style="margin-top:8px"><button class="g s" onclick="desForm(\''+d.id+'\')">Editar</button>'+(fim?'<button class="g s" onclick="desReabrir(\''+d.id+'\')">Reabrir</button>':'<button class="g s" onclick="desEncerrar(\''+d.id+'\')">Encerrar</button>')+'<button class="g s" onclick="desExcluir(\''+d.id+'\')">Excluir</button></div></div>'
 };
 
 V.desafio=()=>'<div class="sp"><h2>Desafio ON</h2><button class="b s" onclick="desForm()">+ Desafio</button></div>'+
- '<p class="dm" style="margin-bottom:12px">Cada dia treinado (check-in) vale 1 ponto. Os alunos entram pelo app e acompanham o ranking; você acompanha tudo aqui.</p>'+
+ '<p class="dm" style="margin-bottom:12px">Os alunos registram treinos com foto; o app soma o critério escolhido e monta o ranking. Há feed com curtidas/comentários e chat do grupo.</p>'+
  (desErro?'<p style="color:var(--er)">'+esc(desErro)+'</p>':"")+
  (DES.desafios.length?DES.desafios.map(desCard).join(""):'<div class="cd"><p class="dm">Nenhum desafio criado ainda. Toque em "+ Desafio" para começar — os alunos recebem um aviso no celular.</p></div>');
 
 const desIrBase=ir;
 const desRepinta=()=>{if(aba==="desafio"&&!document.querySelector(".md")&&!campoAtivo()){const y=window.scrollY;desIrBase("desafio");window.scrollTo(0,y)}};
-async function desRecarrega(){DES=await api("/admin/desafio")}
 async function desCarregar(){
  if(desBusy||!TK)return;desBusy=true;
- try{await desRecarrega();desErro=""}catch(e){desErro=String(e)}finally{desBusy=false;desT=Date.now()}
+ try{DES=await api("/admin/desafio");desErro=""}catch(e){desErro=String(e)}finally{desBusy=false;desT=Date.now()}
  desRepinta()
 }
 const desDepois=()=>{desT=0;setTimeout(desCarregar,150)};
 
 function desForm(id){
  const d=id?DES.desafios.find(x=>x.id===id):null,h=hoje(),mais=n=>new Date(Date.parse(h+"T12:00:00Z")+n*864e5).toISOString().slice(0,10);
- form(d?"Editar desafio":"Novo desafio",[["nome","Nome do desafio"],["descricao","Descrição (opcional)"],["inicio","Início","date"],["fim","Término","date"],["meta","Meta de treinos (0 = sem meta)","number"],["premio","Prêmio (opcional)"]],
-  d?{...d}:{nome:"",descricao:"",inicio:h,fim:mais(30),meta:0,premio:""},
-  async o=>{
-   if(!o.nome)throw"Informe o nome do desafio";
+ const v=d||{nome:"",descricao:"",inicio:h,fim:mais(30),meta:0,premio:"",criterio:"dias",regras:{}};
+ const MODS=["Musculação","Corrida","Caminhada","CrossFit","Futebol","Ciclismo","Natação","Luta","Dança","Outro"];
+ const regras=v.regras||{};
+ const m=document.createElement("div");m.className="md";
+ const campoPts=x=>'<div class="fr"><span style="flex:1;font-size:13px">'+x+'</span><input data-mod="'+x+'" inputmode="decimal" value="'+(regras[x]!==undefined?esc(regras[x]):"1")+'" style="width:78px;text-align:center;margin:4px 0"></div>';
+ m.innerHTML='<form class="bx"><h3>'+(d?"Editar desafio":"Novo desafio")+'</h3>'+
+  '<label>Nome do desafio</label><input name="nome" value="'+esc(v.nome)+'" required>'+
+  '<label>Descrição (opcional)</label><input name="descricao" value="'+esc(v.descricao||"")+'">'+
+  '<div class="gr"><div><label>Início</label><input name="inicio" type="date" value="'+esc(v.inicio)+'" required></div><div><label>Término</label><input name="fim" type="date" value="'+esc(v.fim)+'" required></div></div>'+
+  '<label>Como o ranking pontua?</label><select name="criterio">'+
+  [["dias","Dias ativos (frequência)"],["checkins","Quantidade de check-ins"],["minutos","Minutos treinados"],["km","Distância (km)"],["calorias","Calorias"],["passos","Passos"],["pontos","Pontos de Hustle (por modalidade)"]].map(x=>'<option value="'+x[0]+'"'+(v.criterio===x[0]?" selected":"")+'>'+x[1]+'</option>').join("")+'</select>'+
+  '<div id="desPtsBox" style="display:'+(v.criterio==="pontos"?"block":"none")+'"><label>Pontos de Hustle por modalidade</label>'+MODS.map(campoPts).join("")+'</div>'+
+  '<div class="gr"><div><label>Meta (0 = sem meta)</label><input name="meta" type="number" inputmode="numeric" value="'+esc(v.meta||0)+'"></div><div><label>Prêmio (opcional)</label><input name="premio" value="'+esc(v.premio||"")+'"></div></div>'+
+  '<div class="row"><button type="button" class="g" id="dx">Cancelar</button><button class="b" id="dok">Salvar</button></div></form>';
+ document.body.appendChild(m);
+ const f=m.querySelector("form"),sel=f.elements.criterio,box=m.querySelector("#desPtsBox");
+ sel.onchange=()=>{box.style.display=sel.value==="pontos"?"block":"none"};
+ m.querySelector("#dx").onclick=()=>m.remove();
+ m.onclick=e=>{if(e.target===m)m.remove()};
+ f.onsubmit=async e=>{
+  e.preventDefault();
+  const regrasOut={};
+  m.querySelectorAll("[data-mod]").forEach(i=>{const n=+String(i.value).replace(",",".");if(isFinite(n)&&n>=0)regrasOut[i.dataset.mod]=n});
+  const o={nome:f.elements.nome.value.trim(),descricao:f.elements.descricao.value.trim(),inicio:f.elements.inicio.value,fim:f.elements.fim.value,meta:+f.elements.meta.value||0,premio:f.elements.premio.value.trim(),criterio:sel.value,regras:regrasOut};
+  if(!o.nome)return alert("Informe o nome do desafio");
+  try{
    const r=await post("/admin/desafio/salvar",{...o,id:d&&d.id});
    toast(d?"Desafio atualizado":"Desafio criado"+(r.push?" · "+r.push+" aluno(s) avisado(s)":""));
-   desDepois()
-  })
+   m.remove();desDepois()
+  }catch(er){alert(er)}
+ }
 }
+
+function desFeed(id){
+ const m=document.createElement("div");m.className="md";document.body.appendChild(m);
+ const fecha=()=>{m.remove();desRepinta()};
+ const pinta=async()=>{
+  m.innerHTML='<div class="bx"><h3>📸 Feed do desafio</h3><p class="dm">Carregando…</p></div>';
+  let r;
+  try{r=await api("/admin/desafio/feed?id="+encodeURIComponent(id))}
+  catch(e){m.innerHTML='<div class="bx"><h3>Feed</h3><p style="color:var(--er)">'+esc(e)+'</p><button class="g w" id="fx">Fechar</button></div>';m.querySelector("#fx").onclick=fecha;return}
+  const cks=r.checkins||[];
+  m.innerHTML='<div class="bx"><h3>📸 Feed do desafio</h3>'+
+   (cks.length?cks.map(c=>'<div class="cd">'+
+    '<div class="sp"><b>'+esc(c.nome)+'</b><span class="dm">'+fd(c.data).slice(0,5)+'</span></div>'+
+    '<div style="margin:4px 0"><b class="y">'+esc(c.titulo||"Treino")+'</b> <span class="t wa">'+esc(c.modalidade||"")+'</span></div>'+
+    (c.foto?'<img class="ljz" data-dsfoto="'+esc(c.foto)+'" alt="Foto do treino" style="width:100%;max-height:280px;object-fit:cover;border-radius:12px;margin:6px 0;cursor:zoom-in;background:#0f1115">':(c.fotoData?'<img src="'+c.fotoData+'" class="ljz" alt="Foto do treino" style="width:100%;max-height:280px;object-fit:cover;border-radius:12px;margin:6px 0;cursor:zoom-in">':'<p class="dm">Sem foto</p>'))+
+    desMetricas(c)+
+    '<div class="row"><button class="g s" data-del="'+c.id+'">Excluir registro</button>'+(c.origem?'<span class="dm" style="align-self:center">via '+esc(c.origem)+'</span>':"")+'</div>'+
+   '</div>').join(""):'<p class="dm">Nenhum treino registrado ainda.</p>')+
+   '<button class="g w" id="fx" style="margin-top:8px">Fechar</button></div>';
+  m.querySelector("#fx").onclick=fecha;
+  m.onclick=e=>{if(e.target===m)fecha()};
+  m.querySelectorAll("[data-dsfoto]").forEach(async im=>{
+   try{
+    const rr=await fetch(API+"/admin/desafio/foto?id="+encodeURIComponent(im.dataset.dsfoto),{headers:{Authorization:"Bearer "+TK}});
+    if(rr.ok)im.src=URL.createObjectURL(await rr.blob());
+   }catch{}
+  });
+  m.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{
+   if(!confirm("Excluir este registro de treino? Curtidas e comentários vão junto."))return;
+   try{await post("/admin/desafio/checkin-del",{id:b.dataset.del});await pinta();desDepois()}catch(e){alert(e)}
+  });
+ };
+ pinta();
+}
+
+function desChat(id){
+ const m=document.createElement("div");m.className="md";document.body.appendChild(m);
+ const fecha=()=>m.remove();
+ const pinta=async()=>{
+  m.innerHTML='<div class="bx"><h3>💬 Chat do desafio</h3><p class="dm">Carregando…</p></div>';
+  let r;
+  try{r=await api("/admin/desafio/chat?id="+encodeURIComponent(id))}
+  catch(e){m.innerHTML='<div class="bx"><h3>Chat</h3><p style="color:var(--er)">'+esc(e)+'</p><button class="g w" id="cx">Fechar</button></div>';m.querySelector("#cx").onclick=fecha;return}
+  const ms=r.mensagens||[];
+  m.innerHTML='<div class="bx"><h3>💬 Chat do desafio</h3>'+
+   (ms.length?ms.map(x=>'<div class="sp" style="padding:6px 0;border-top:1px solid var(--bd);gap:8px"><span style="flex:1"><b>'+esc(x.nome)+'</b> <span class="dm">'+fd(new Date(x.criado-108e5).toISOString().slice(0,10)).slice(0,5)+'</span><br>'+esc(x.texto)+'</span><button class="g s" data-m="'+x.id+'">✕</button></div>').join(""):'<p class="dm">Nenhuma mensagem.</p>')+
+   '<button class="g w" id="cx" style="margin-top:8px">Fechar</button></div>';
+  m.querySelector("#cx").onclick=fecha;
+  m.onclick=e=>{if(e.target===m)fecha()};
+  m.querySelectorAll("[data-m]").forEach(b=>b.onclick=async()=>{
+   if(!confirm("Excluir esta mensagem?"))return;
+   try{await post("/admin/desafio/chat-del",{id:b.dataset.m});await pinta()}catch(e){alert(e)}
+  });
+ };
+ pinta();
+}
+
 function desRank(id){
  const m=document.createElement("div");m.className="md";document.body.appendChild(m);
  const fecha=()=>{m.remove();desRepinta()};
  const pinta=()=>{
   const d=DES.desafios.find(x=>x.id===id);if(!d){fecha();return}
-  m.innerHTML='<div class="bx"><h3 style="margin-bottom:4px">'+esc(d.nome)+'</h3><div class="dm" style="margin-bottom:10px">'+d.ranking.length+" participante(s) · 1 ponto por dia treinado</div>"+
-   (d.ranking.map(x=>'<div class="sp" style="padding:8px 0;border-top:1px solid var(--bd)"><span>'+desMed(x.pos)+" "+esc(x.nome)+'</span><span><b class="y">'+x.pts+"</b>"+(d.sit!="encerrado"?' <button class="g s" style="margin-left:8px" data-r="'+x.id+'" aria-label="Remover do desafio">✕</button>':"")+'</span></div>').join("")||'<p class="dm">Ninguém inscrito ainda.</p>')+
+  const u=dsUni(d);
+  m.innerHTML='<div class="bx"><h3 style="margin-bottom:4px">'+esc(d.nome)+'</h3><div class="dm" style="margin-bottom:10px">'+d.ranking.length+" participante(s) · critério: "+esc(desCritNome[d.criterio]||"dias ativos")+'</div>'+
+   (d.ranking.map(x=>'<div class="sp" style="padding:8px 0;border-top:1px solid var(--bd)"><span>'+desMed(x.pos)+" "+esc(x.nome)+'</span><span><b class="y">'+dsFmt(x.pts,u)+'</b>'+(d.sit!="encerrado"?' <button class="g s" style="margin-left:8px" data-r="'+x.id+'" aria-label="Remover do desafio">✕</button>':"")+'</span></div>').join("")||'<p class="dm">Ninguém inscrito ainda.</p>')+
    '<button class="g w" id="dsx" style="margin-top:12px">Fechar</button></div>';
   m.querySelector("#dsx").onclick=fecha;
   m.querySelectorAll("[data-r]").forEach(b=>b.onclick=async()=>{
    if(!confirm("Remover este aluno do desafio?"))return;
-   try{await post("/admin/desafio/remover",{desafio:id,aluno:b.dataset.r});await desRecarrega();pinta()}catch(e){alert(e)}
+   try{await post("/admin/desafio/remover",{desafio:id,aluno:b.dataset.r});await desCarregar();pinta()}catch(e){alert(e)}
   })
  };
  m.onclick=e=>{if(e.target===m)fecha()};
  pinta()
 }
+
 function desInscrever(id){
  const m=document.createElement("div");m.className="md";
  m.innerHTML='<div class="bx"><h3 style="margin-bottom:10px">Inscrever alunos</h3><button class="cd mi" id="i1"><span>Todos os alunos ativos</span></button><button class="cd mi" id="i2"><span>Escolher um aluno</span></button><button class="g w" id="ix" style="margin-top:6px">Fechar</button></div>';
@@ -448,22 +536,18 @@ async function desEncerrar(id){
  try{const r=await post("/admin/desafio/encerrar",{id});toast("Desafio encerrado"+(r.push?" · "+r.push+" aviso(s)":""))}catch(e){alert(e)}
  desDepois()
 }
-async function desReabrir(id){
- try{await post("/admin/desafio/reabrir",{id});toast("Desafio reaberto")}catch(e){alert(e)}
- desDepois()
-}
+async function desReabrir(id){try{await post("/admin/desafio/reabrir",{id});toast("Desafio reaberto")}catch(e){alert(e)}desDepois()}
 async function desExcluir(id){
- if(!confirm("Excluir este desafio e o ranking dele? Isso não pode ser desfeito."))return;
+ if(!confirm("Excluir este desafio, o ranking e o chat dele? Isso não pode ser desfeito."))return;
  try{await post("/admin/desafio/excluir",{id});toast("Desafio excluído")}catch(e){alert(e)}
  desDepois()
 }
 
-// ---- encaixa o Desafio no painel (início, menu "Mais" e navegação) ----
 ir=function(a){
  desIrBase(a);
  if(a==="inicio"){
   const m=document.querySelector("main"),loja=m&&m.querySelector('.reception-cta[onclick*="loja"]'),alvo=m&&m.querySelector(".reception-cta"),
-   h='<button class="reception-cta" onclick="irTab(\'desafio\')"><span class="rc-icon">🏆</span><span>DESAFIO ON<small>Crie e acompanhe desafios de treino</small></span></button>';
+   h='<button class="reception-cta" onclick="irTab(\'desafio\')"><span class="rc-icon">🏆</span><span>DESAFIO ON<small>Treinos com foto, ranking, feed e chat</small></span></button>';
   if(loja)loja.insertAdjacentHTML("afterend",h);else if(alvo)alvo.insertAdjacentHTML("beforebegin",h)
  }
  if(a==="desafio"&&Date.now()-desT>5000)desCarregar()
@@ -479,5 +563,4 @@ maisMenu=function(){
 };
 if(location.hash==="#desafio")aba="desafio";
 </script>
-<!-- ===================== FIM DESAFIO ON (GESTOR) ===================== -->
-</body></html>
+<!-- ===================== FIM DESAFIO ON (GESTOR) ===================== --></body></html>
