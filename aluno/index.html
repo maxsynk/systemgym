@@ -219,54 +219,214 @@ function ljZoom(src){
 document.addEventListener("click",e=>{const i=e.target.closest(".car img, img.ljz");if(i)ljZoom(i.src)});
 </script>
 <!-- ===================== FIM AJUSTES TELA INICIAL (ALUNO) ===================== -->
-<!-- ===================== INÍCIO DESAFIO ON (ALUNO) — Fase 4B ===================== -->
+<!-- ===================== <!-- ===================== INÍCIO DESAFIO ON (ALUNO) — Fase 4B ===================== -->
 <script>
-let DS=null,dsT=0,dsBusy=false,dsDono="",dsErro="";
+let DS=null,dsT=0,dsBusy=false,dsDono="",dsErro="",DSC=null,DSD=null,dsdBusy=false,dsdT=0,DST="feed",dsChatDesde=0,dsChatTimer=null;
+const DS_UNI={dias:"dias",checkins:"treinos",minutos:"min",km:"km",calorias:"kcal",passos:"passos",pontos:"pts"};
+const dsUni=d=>DS_UNI[d&&d.criterio]||DS_UNI.dias;
+const dsFmt=(n,u)=>{const v=Math.round((+n||0)*10)/10;return (Number.isInteger(v)?v:v.toFixed(1).replace(".",","))+" "+u};
 const dsDias=(a,b)=>Math.round((Date.parse(b+"T12:00:00Z")-Date.parse(a+"T12:00:00Z"))/864e5);
 const dsMed=p=>p==1?"🥇":p==2?"🥈":p==3?"🥉":p+"º";
-const dsPts=n=>n+(n==1?" dia":" dias");
 const dsPrazo=d=>{const h=hoje();if(d.sit=="futuro"){const n=dsDias(h,d.inicio);return"Começa "+(n==1?"amanhã":"em "+n+" dias")}if(d.sit=="encerrado")return"Terminou em "+fd(d.fim);const n=dsDias(h,d.fim);return n<=0?"Último dia!":n==1?"Termina amanhã":"Faltam "+n+" dias"};
+const dsCritNome={dias:"dias ativos",checkins:"check-ins",minutos:"minutos treinados",km:"quilômetros",calorias:"calorias",passos:"passos",pontos:"pontos de hustle"};
+const dsQuando=t=>{if(!t)return"";const min=Math.floor((Date.now()-t)/60000);if(min<1)return"agora";if(min<60)return"há "+min+" min";const h=Math.floor(min/60);if(h<24)return"há "+h+" h";const d=Math.floor(h/24);return d===1?"ontem":"há "+d+" dias"};
 
 const dsCard=d=>{
  const tag=d.sit=="ativo"?'<span class="t ok">Em andamento</span>':d.sit=="futuro"?'<span class="t wa">Em breve</span>':'<span class="t" style="color:var(--dm)">Encerrado</span>',
-  fim=d.sit=="encerrado",eu=d.eu;
+  fim=d.sit=="encerrado",eu=d.eu,u=dsUni(d);
  return'<div class="cd"'+(d.inscrito&&!fim?' style="border-color:var(--y)"':"")+'>'+
   '<div class="sp"><b style="font-size:17px">'+esc(d.nome)+'</b>'+tag+'</div>'+
   '<div class="dm" style="margin:4px 0">'+fd(d.inicio).slice(0,5)+" a "+fd(d.fim).slice(0,5)+" · "+dsPrazo(d)+'</div>'+
   (d.descricao?'<div style="margin:8px 0">'+esc(d.descricao)+'</div>':"")+
   (d.premio?'<div class="dm" style="margin:6px 0">🎁 Prêmio: <b class="y">'+esc(d.premio)+'</b></div>':"")+
-  '<div class="dm">'+(d.meta?"Meta: "+d.meta+" treinos · ":"")+d.participantes+(d.participantes==1?" participante":" participantes")+'</div>'+
-  (d.inscrito&&eu&&d.sit!="futuro"?'<div style="margin:12px 0 4px"><div class="sp"><b>'+(fim?"Seu resultado: ":"Você: ")+eu.pos+"º lugar</b><b class=\"y\">"+dsPts(eu.pts)+'</b></div>'+(d.meta?'<div class="ft" style="margin-top:8px"><i style="width:'+Math.min(100,Math.round(eu.pts/d.meta*100))+'%"></i></div><div class="dm" style="margin-top:4px">'+Math.min(eu.pts,d.meta)+" de "+d.meta+" treinos"+(eu.pts>=d.meta?" · meta batida! 💪":"")+'</div>':"")+'</div>':"")+
+  (d.inscrito&&eu&&d.sit!="futuro"?'<div style="margin:12px 0 4px"><div class="sp"><b>'+(fim?"Seu resultado: ":"Você: ")+eu.pos+'º lugar</b>'+'<b class="y">'+dsFmt(eu.pts,u)+'</b></div>'+(d.meta?'<div class="ft" style="margin-top:8px"><i style="width:'+Math.min(100,Math.round(eu.pts/d.meta*100))+'%"></i></div>':"")+'</div>':"")+
   (d.inscrito&&d.sit=="futuro"?'<div class="dm" style="margin-top:8px;color:var(--y)">✔ Você está inscrito</div>':"")+
-  (d.top.length?'<div style="margin-top:12px"><div class="dm" style="margin-bottom:2px">Ranking · 1 ponto por dia treinado</div>'+d.top.map(x=>'<div class="sp" style="padding:8px 0;border-top:1px solid var(--bd);'+(x.eu?"color:var(--y);font-weight:700":"")+'"><span>'+dsMed(x.pos)+" "+esc(x.nome)+(x.eu?" (você)":"")+'</span><span>'+dsPts(x.pts)+'</span></div>').join("")+'</div>':"")+
-  (fim?"":d.inscrito?'<button class="g s" style="margin-top:12px" onclick="dsSair(\''+d.id+'\')">Sair do desafio</button>':'<button class="b w" style="margin-top:12px" onclick="dsEntrar(\''+d.id+'\',this)">Participar</button>')+
+  '<div class="row" style="margin-top:12px">'+(d.inscrito?'<button class="b s" onclick="dsAbrir(\''+d.id+'\')">Abrir desafio</button>':'<button class="b s" onclick="dsEntrar(\''+d.id+'\',this)">Participar</button>')+
+  (d.inscrito&&!fim?'<button class="g s" onclick="dsSair(\''+d.id+'\')">Sair</button>':"")+'</div>'+
  '</div>'
 };
 
 V.desafio=()=>{
+ if(DSC)return dsDetalheHTML();
  const voltar='<button class="g s" style="margin-bottom:12px" onclick="irTab(\'inicio\')">‹ Início</button>';
  if(!DS)return voltar+'<h2>Desafio ON 🏆</h2><p class="dm">'+esc(dsErro||"Carregando...")+'</p>';
- const ab=DS.desafios.filter(d=>d.sit!="encerrado"),enc=DS.desafios.filter(d=>d.sit=="encerrado");
- return voltar+'<h2>Desafio ON 🏆</h2><p class="dm" style="margin-bottom:12px">Cada dia que você treina vale 1 ponto. Entre em um desafio e dispute o ranking com a galera da academia.</p>'+
+ const ab=(DS.desafios||[]).filter(d=>d.sit!="encerrado"),enc=(DS.desafios||[]).filter(d=>d.sit=="encerrado");
+ return voltar+'<h2>Desafio ON 🏆</h2><p class="dm" style="margin-bottom:12px">Registre seus treinos com foto, pontue e dispute o ranking com a galera. Cada desafio tem sua regra de pontuação.</p>'+
   (ab.length?ab.map(dsCard).join(""):'<div class="cd"><p class="dm">Nenhum desafio aberto no momento. Quando a academia criar um, você recebe um aviso.</p></div>')+
   (enc.length?'<h3 style="margin:16px 0 8px">Encerrados</h3>'+enc.map(dsCard).join(""):"")
 };
 
-// Atalho na tela inicial (mostra a sua posição quando você participa)
-function dsCardHTML(){
- let t="Desafio ON",s="Toque para ver os desafios da academia",dest=false;
- if(DS){
-  const at=DS.desafios.filter(d=>d.sit=="ativo"),meu=at.find(d=>d.inscrito&&d.eu),livre=at.find(d=>!d.inscrito);
-  if(meu){t=meu.nome;s="Você está em "+meu.eu.pos+"º lugar · "+dsPts(meu.eu.pts)+" · "+dsPrazo(meu)}
-  else if(livre){t=livre.nome;s="Desafio aberto — toque para participar";dest=true}
-  else s=DS.desafios.some(d=>d.sit=="futuro")?"Um desafio vai começar em breve":"Nenhum desafio no momento"
+function dsDetalheHTML(){
+ if(!DSD){
+  return '<button class="g s" style="margin-bottom:12px" onclick="dsFechar()">‹ Desafios</button><h2>Desafio ON 🏆</h2><p class="dm">'+esc(dsErro||"Carregando...")+'</p>';
  }
- return'<button id="dsCard" class="cd" style="width:100%;text-align:left;margin:0 0 12px;display:flex;align-items:center;gap:14px;color:var(--tx);font:600 14px Inter;cursor:pointer'+(dest?";border-color:var(--y)":"")+'" onclick="irTab(\'desafio\')"><i class="fa-solid fa-trophy" style="font-size:28px;color:var(--y)"></i><span style="flex:1"><b>'+esc(t)+'</b><br><span class="dm" style="font-weight:500">'+esc(s)+'</span></span><i class="fa-solid fa-chevron-right dm"></i></button>'
+ const d=DSD.desafio,f=DSD.feed||[],u=dsUni(d);
+ if(!d.inscrito&&DST==="chat")DST="feed";
+ const abas=[["feed","📸 Feed"],["rank","🏆 Ranking"]].concat(d.inscrito?[["chat","💬 Chat"]]:[]);
+ let corpo="";
+ if(DST==="feed"){
+  corpo='<div class="row" style="margin-bottom:10px">'+(d.inscrito&&d.sit==="ativo"?'<button class="b w" onclick="dsFormTreino()">📸 Registrar treino de hoje</button>':"")+'</div>'+
+   (f.length?f.map(dsFeedItem).join(""):'<div class="cd"><p class="dm">Nenhum treino publicado ainda. Quem registrar primeiro larga na frente! 🔥</p></div>');
+ }else if(DST==="rank"){
+  const rk=d.ranking||[];
+  corpo='<div class="cd">'+(rk.length?rk.map(r=>'<div class="sp" style="padding:8px 0;border-top:1px solid var(--bd);'+(r.eu?"color:var(--y);font-weight:700":"")+'"><span>'+dsMed(r.pos)+" "+esc(r.nome)+'</span><span>'+dsFmt(r.pts,u)+'</span></div>').join(""):'<p class="dm">Ninguém inscrito ainda.</p>')+'</div>'+
+   '<p class="dm">Critério: '+esc(dsCritNome[d.criterio]||"dias ativos")+'. '+(d.criterio==="pontos"?"Os pontos de cada modalidade são definidos pela academia.":"")+'</p>';
+ }else{
+  corpo='<div id="dsChatBox" class="cd" style="max-height:50vh;overflow:auto;min-height:120px"><p class="dm">Carregando conversa…</p></div>'+
+   '<div style="display:flex;gap:8px;align-items:center"><input id="dsChatMsg" style="flex:1;margin:0" placeholder="Escreva para o grupo…" autocomplete="off" onkeydown="if(event.key===\'Enter\')dsChatEnviar()"><button class="b" onclick="dsChatEnviar()">Enviar</button></div>';
+ }
+ return '<button class="g s" style="margin-bottom:12px" onclick="dsFechar()">‹ Desafios</button>'+
+  '<div class="cd" style="border-color:var(--y)">'+
+   '<div class="sp"><b style="font-size:18px">'+esc(d.nome)+'</b>'+(d.sit==="ativo"?'<span class="t ok">Em andamento</span>':d.sit==="futuro"?'<span class="t wa">Em breve</span>':'<span class="t" style="color:var(--dm)">Encerrado</span>')+'</div>'+
+   '<div class="dm" style="margin:4px 0">'+fd(d.inicio).slice(0,5)+" a "+fd(d.fim).slice(0,5)+" · "+dsPrazo(d)+(d.meta?" · meta "+d.meta+" "+u:"")+'</div>'+
+   (d.premio?'<div class="dm">🎁 '+esc(d.premio)+'</div>':"")+
+   (d.eu?'<div class="sp" style="margin-top:10px"><b>Você: '+d.eu.pos+'º</b><b class="y">'+dsFmt(d.eu.pts,u)+'</b></div>':"")+
+   (!d.inscrito&&d.sit!=="encerrado"?'<button class="b w" style="margin-top:10px" onclick="dsEntrar(\''+d.id+'\',this)">Participar do desafio</button>':"")+
+  '</div>'+
+  '<div class="row" style="margin-bottom:12px">'+abas.map(a=>'<button class="'+(DST===a[0]?"b":"g")+' s" onclick="dsTab(\''+a[0]+'\')">'+a[1]+'</button>').join("")+'</div>'+
+  corpo;
+}
+
+function dsFeedItem(c){
+ const pode=DSD&&DSD.desafio&&DSD.desafio.inscrito&&DSD.desafio.sit!=="encerrado";
+ const foto=c.foto||"";
+ const metricas=dsMetricas(c);
+ return'<div class="cd">'+
+  '<div class="sp"><b>'+esc(c.nome)+'</b><span class="dm">'+dsQuando(c.criado)+'</span></div>'+
+  '<div style="margin:6px 0"><b class="y">'+esc(c.titulo||"Treino")+'</b> <span class="t wa">'+esc(c.modalidade||"")+'</span></div>'+
+  (foto?'<img src="'+foto+'" alt="Foto do treino" style="width:100%;max-height:320px;object-fit:cover;border-radius:12px;margin:6px 0;cursor:zoom-in" onclick="verFoto(this.src)">':(c.fotoR2?'<img data-dsf="'+esc(c.fotoR2)+'" alt="Foto do treino" style="width:100%;max-height:320px;object-fit:cover;border-radius:12px;margin:6px 0;cursor:zoom-in" onclick="verFoto(this.src)">':""))+
+  metricas+
+  '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+
+   ['💪','🔥','👏'].map(t=>'<button class="g s" style="padding:5px 9px" '+(pode?'onclick="dsCurtir(\''+c.id+'\',\''+t+'\')"':"disabled")+'>'+t+' '+(c.tipos&&c.tipos[t]?c.tipos[t]:"")+'</button>').join("")+
+   '<button class="g s" style="padding:5px 9px" '+(pode?'onclick="dsComentar(\''+c.id+'\')"':"disabled")+'">💬 '+(c.comentarios||[]).length+'</button>'+
+  '</div>'+
+  ((c.comentarios||[]).length?'<div style="margin-top:6px">'+c.comentarios.map(m=>'<div class="dm">'+esc(m.nome)+': '+esc(m.texto)+'</div>').join("")+'</div>':"")+
+ '</div>'
+}
+function dsMetricas(c){
+ const it=[];
+ if(c.minutos)it.push(c.minutos+" min");
+ if(c.km)it.push((""+c.km).replace(".",",")+" km");
+ if(c.calorias)it.push(c.calorias+" kcal");
+ if(c.passos)it.push(Number(c.passos).toLocaleString("pt-BR")+" passos");
+ if(c.origem&&c.origem!=="App ON")it.push("via "+c.origem);
+ return it.length?'<div class="dm">'+it.join(" · ")+'</div>':"";
+}
+
+function dsAbrir(id){DSC=id;DSD=null;DST="feed";dsErro="";dsChatDesde=0;ir("desafio");window.scrollTo(0,0);dsDetalheCarregar()}
+function dsFechar(){DSC=null;DSD=null;DST="feed";dsErro="";dsT=0;ir("desafio");window.scrollTo(0,0)}
+function dsTab(t){DST=t;ir("desafio");window.scrollTo(0,0);if(DST==="chat")setTimeout(dsChatCarregar,60)}
+async function dsDetalheCarregar(){
+ if(!DSC||dsdBusy)return;dsdBusy=true;
+ try{DSD=await api("/aluno/desafio/detalhe?id="+encodeURIComponent(DSC));dsErro=""}catch(e){if(e!=="sessao")dsErro=String(e)}
+ finally{dsdBusy=false;dsdT=Date.now()}
+ if(!DSC)return;
+ if(aba==="desafio"&&!document.querySelector(".md")&&!campoAtivo()){
+  const y=window.scrollY;ir("desafio");window.scrollTo(0,y);dsCarregaFotos();
+  if(DST==="chat")setTimeout(dsChatCarregar,60);
+ }
+}
+async function dsEntrar(id,b){
+ if(!confirm("Participar deste desafio? Seus treinos com foto desde o início do desafio já contam, e seu nome aparece no ranking."))return;
+ if(b)b.disabled=true;
+ try{await post("/aluno/desafio/entrar",{id});toast("Você está dentro! 💪")}catch(e){if(e!="sessao")alert(e);if(b)b.disabled=false}
+ dsT=0;await dsCarregar();
+ if(DSC===id||DSC)await dsDetalheCarregar();
+}
+async function dsSair(id){
+ if(!confirm("Sair do desafio? Você deixa de aparecer no ranking."))return;
+ try{await post("/aluno/desafio/sair",{id});toast("Você saiu do desafio")}catch(e){if(e!="sessao")alert(e)}
+ dsT=0;await dsCarregar();if(DSC===id)await dsDetalheCarregar();
+}
+async function dsCurtir(id,tipo){
+ try{await post("/aluno/desafio/curtir",{checkin:id,tipo:tipo||"💪"});await dsDetalheCarregar()}catch(e){e!=="sessao"&&alert(e)}
+}
+async function dsComentar(id){
+ const t=prompt("Comentário para o grupo (até 200 letras):","");
+ if(!t||!t.trim())return;
+ try{await post("/aluno/desafio/comentar",{checkin:id,texto:t});await dsDetalheCarregar()}catch(e){e!=="sessao"&&alert(e)}
+}
+async function dsChatCarregar(){
+ if(!DSC||DST!=="chat")return;
+ try{
+  const r=await api("/aluno/desafio/chat?desafio="+encodeURIComponent(DSC)+"&desde="+dsChatDesde);
+  const box=document.getElementById("dsChatBox");if(!box)return;
+  if(dsChatDesde===0)box.innerHTML="";
+  (r.mensagens||[]).forEach(m=>{
+   box.insertAdjacentHTML("beforeend",'<div style="margin:6px 0;'+(m.eu?"text-align:right":"")+'"><b style="color:'+(m.eu?"var(--y)":"var(--tx)")+'">'+esc(m.nome)+'</b> <span class="dm">'+dsQuando(m.criado)+'</span><div style="margin-top:2px">'+esc(m.texto)+'</div></div>');
+   dsChatDesde=Math.max(dsChatDesde,m.criado);
+  });
+  if(!box.children.length)box.innerHTML='<p class="dm">Ninguém falou nada ainda. Comece a conversa! 💬</p>';
+  box.scrollTop=box.scrollHeight;
+ }catch{}
+}
+async function dsChatEnviar(){
+ const i=document.getElementById("dsChatMsg");if(!i)return;
+ const t=i.value.trim();if(!t)return;
+ i.value="";
+ try{await post("/aluno/desafio/chat",{desafio:DSC,texto:t});await dsChatCarregar()}catch(e){e!=="sessao"&&alert(e)}
+}
+setInterval(()=>{if(TK&&aba==="desafio"&&DSC&&DST==="chat"&&!document.hidden&&!document.querySelector(".md"))dsChatCarregar()},7000);
+
+function dsFormTreino(){
+ const d=DSD&&DSD.desafio;if(!d)return;
+ const MODS=["Musculação","Corrida","Caminhada","CrossFit","Futebol","Ciclismo","Natação","Luta","Dança","Outro"];
+ const ORIG=["App ON","Apple Saúde","Google Fit","Health Connect","Garmin","Strava","TotalPass","Outro"];
+ const m=document.createElement("div");m.className="md";
+ m.innerHTML='<form class="bx"><h3>Registrar treino 📸</h3>'+
+  '<p class="dm" style="margin:4px 0 10px">Foto ou não aconteceu: anexe uma selfie suada, foto dos aparelhos ou print do relógio. Vale qualquer modalidade.</p>'+
+  '<label>Título do treino *</label><input name="titulo" maxlength="80" placeholder="Ex.: Pernas destruídas 💀" required>'+
+  '<label>Modalidade</label><select name="modalidade">'+MODS.map(x=>'<option>'+x+'</option>').join("")+'</select>'+
+  '<label>Foto do treino *</label><input name="foto" type="file" accept="image/*" capture="environment" required>'+
+  '<div class="gr" style="margin-top:10px">'+
+   '<div><label>Minutos</label><input name="minutos" type="number" inputmode="decimal" min="0" placeholder="45"></div>'+
+   '<div><label>Distância (km)</label><input name="km" type="number" inputmode="decimal" min="0" step="0.1" placeholder="5,2"></div>'+
+  '</div><div class="gr">'+
+   '<div><label>Calorias</label><input name="calorias" type="number" inputmode="numeric" min="0" placeholder="420"></div>'+
+   '<div><label>Passos</label><input name="passos" type="number" inputmode="numeric" min="0" placeholder="8000"></div>'+
+  '</div>'+
+  '<label>De onde veio o registro?</label><select name="origem">'+ORIG.map(x=>'<option>'+x+'</option>').join("")+'</select>'+
+  '<p class="dm" style="margin:2px 0 10px">Integração automática com Apple Saúde, Google Fit, Garmin, Strava e TotalPass chega com o app nativo. Por enquanto, preencha os números do seu relógio/app.</p>'+
+  '<div class="row"><button type="button" class="g" id="dtX">Cancelar</button><button class="b" id="dtOk">Publicar treino</button></div></form>';
+ document.body.appendChild(m);
+ const f=m.querySelector("form");
+ m.querySelector("#dtX").onclick=()=>m.remove();
+ m.onclick=e=>{if(e.target===m)m.remove()};
+ f.onsubmit=async e=>{
+  e.preventDefault();
+  const bt=m.querySelector("#dtOk");bt.disabled=true;bt.textContent="Publicando...";
+  try{
+   const arq=f.elements.foto.files[0];
+   if(!arq)throw"Escolha a foto do treino";
+   const foto=await dsPreparaFoto(arq);
+   await post("/aluno/desafio/checkin",{id:d.id,titulo:f.elements.titulo.value,modalidade:f.elements.modalidade.value,minutos:f.elements.minutos.value,km:f.elements.km.value,calorias:f.elements.calorias.value,passos:f.elements.passos.value,origem:f.elements.origem.value,foto});
+   m.remove();toast("Treino publicado! 💪");
+   DST="feed";await dsDetalheCarregar();
+  }catch(er){bt.disabled=false;bt.textContent="Publicar treino";alert(er)}
+ }
+}
+async function dsPreparaFoto(arq){
+ let b;
+ for(const[max,q]of[[720,.7],[640,.65],[560,.62],[480,.6]]){b=await comprime(arq,max,q);if(b.size<=70000)break}
+ return await new Promise((ok,er)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>er("Falha ao ler a foto");r.readAsDataURL(b)})
+}
+const DS_FOTO={};
+function dsCarregaFotos(){
+ document.querySelectorAll("img[data-dsf]").forEach(async im=>{
+  const id=im.dataset.dsf;
+  try{
+   if(!DS_FOTO[id]){
+    const r=await fetch(API+"/aluno/desafio/foto?id="+encodeURIComponent(id),{headers:{Authorization:"Bearer "+TK}});
+    if(!r.ok)throw 0;DS_FOTO[id]=URL.createObjectURL(await r.blob());
+   }
+   im.src=DS_FOTO[id];
+  }catch{im.alt="Foto indisponível";im.style.display="none"}
+ })
 }
 const dsIrBase=ir;
 function dsPintar(){
  if(!D)return;
- if(aba==="desafio"&&!document.querySelector(".md")&&!campoAtivo()){const y=window.scrollY;dsIrBase("desafio");window.scrollTo(0,y)}
+ if(aba==="desafio"&&!document.querySelector(".md")&&!campoAtivo()){const y=window.scrollY;ir("desafio");window.scrollTo(0,y);dsCarregaFotos()}
  else if(aba==="inicio"){const e=document.getElementById("dsCard");if(e)e.outerHTML=dsCardHTML()}
 }
 async function dsCarregar(){
@@ -274,23 +434,23 @@ async function dsCarregar(){
  try{DS=await api("/aluno/desafio");dsErro=""}catch(e){if(e!=="sessao")dsErro=String(e)}finally{dsBusy=false;dsT=Date.now()}
  dsPintar()
 }
-async function dsEntrar(id,b){
- if(!confirm("Participar deste desafio? Seus treinos desde o início do desafio já contam, e seu nome aparece no ranking."))return;
- b.disabled=true;
- try{await post("/aluno/desafio/entrar",{id});toast("Você está dentro! 💪")}catch(e){if(e!="sessao")alert(e)}
- dsT=0;await dsCarregar()
-}
-async function dsSair(id){
- if(!confirm("Sair do desafio? Você deixa de aparecer no ranking."))return;
- try{await post("/aluno/desafio/sair",{id});toast("Você saiu do desafio")}catch(e){if(e!="sessao")alert(e)}
- dsT=0;await dsCarregar()
+function dsCardHTML(){
+ let t="Desafio ON",s="Toque para ver os desafios da academia",dest=false;
+ if(DS){
+  const at=(DS.desafios||[]).filter(d=>d.sit=="ativo"),meu=at.find(d=>d.inscrito&&d.eu),livre=at.find(d=>!d.inscrito);
+  if(meu){t=meu.nome;s="Você está em "+meu.eu.pos+"º lugar · "+dsFmt(meu.eu.pts,dsUni(meu))}
+  else if(livre){t=livre.nome;s="Desafio aberto — toque para participar";dest=true}
+  else s=(DS.desafios||[]).some(d=>d.sit=="futuro")?"Um desafio vai começar em breve":"Nenhum desafio no momento"
+ }
+ return'<button id="dsCard" class="cd" style="width:100%;text-align:left;margin:0 0 12px;display:flex;align-items:center;gap:14px;color:var(--tx);font:600 14px Inter;cursor:pointer'+(dest?";border-color:var(--y)":"")+'" onclick="irTab(\'desafio\')"><i class="fa-solid fa-trophy" style="font-size:28px;color:var(--y)"></i><span style="flex:1"><b>'+esc(t)+'</b><br><span class="dm" style="font-weight:500">'+esc(s)+'</span></span><i class="fa-solid fa-chevron-right dm"></i></button>'
 }
 ir=function(a){
  const dono=(D&&D.aluno&&D.aluno.id)||"";
- if(dono!==dsDono){dsDono=dono;DS=null;dsT=0}
+ if(dono!==dsDono){dsDono=dono;DS=null;DSC=null;DSD=null;dsT=0;dsErro=""}
  dsIrBase(a);
  if(a==="inicio"){const at=document.querySelector(".atalhos");if(at)at.insertAdjacentHTML("afterend",dsCardHTML())}
- if((a==="desafio"&&Date.now()-dsT>5000)||(a==="inicio"&&Date.now()-dsT>30000))dsCarregar()
+ if(a==="desafio")dsCarregaFotos();
+ if((a==="desafio"&&!DSC&&Date.now()-dsT>5000)||(a==="inicio"&&Date.now()-dsT>30000))dsCarregar()
 };
 </script>
 <!-- ===================== FIM DESAFIO ON (ALUNO) ===================== -->
