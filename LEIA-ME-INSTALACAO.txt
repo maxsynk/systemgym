@@ -1,75 +1,30 @@
-ON TRAINING CENTER — VERSÃO 2 (Fases 0 e 1)
-==========================================
+ON TRAINING CENTER — PUBLICAÇÃO E INTEGRAÇÕES
 
-PASTAS
-  worker/  -> servidor (Cloudflare Worker + banco D1)
-  admin/   -> app de GESTÃO (professor/dono). Publicar na pasta  /on-admin/
-  aluno/   -> app do ALUNO.                    Publicar na pasta  /on-aluno/
+Apps disponíveis neste diretório
+- Aluno: index.html, manifest.json e sw.js
+- Gestão: indexadmin.html, manifestadmin.json e swadmin.js
+- API: worker.txt (Cloudflare Worker + D1)
 
-Cada app tem manifesto, service worker e ícones PRÓPRIOS e escopo separado,
-então dá para instalar os dois no mesmo celular sem conflito.
+PC, Android e iPhone
+Os dois apps são aplicações web responsivas/PWA. No PC, abra pelo navegador. No Android (Chrome), use Instalar app. No iPhone/iPad, abra no Safari e escolha Compartilhar > Adicionar à Tela de Início. A publicação deve usar HTTPS e manter os manifestos, ícones e service workers junto dos HTMLs. No Safari, notificações push exigem iOS/iPadOS 16.4+ e instalação na Tela de Início.
 
-PASSO A PASSO (nesta ordem)
----------------------------
-1) SERVIDOR (Cloudflare)
-   a. Instale o Node.js e rode:  npm i -g wrangler   e depois:  wrangler login
-   b. Dentro da pasta worker/ crie o banco:   wrangler d1 create on-db
-      Copie o database_id que aparecer e cole no wrangler.toml (COLE_AQUI_O_ID_DO_D1).
-   c. Crie as tabelas:   wrangler d1 execute on-db --remote --file=schema.sql
-   d. Gere as chaves das notificações:   node gerar-chaves-vapid.mjs
-      Guarde as duas linhas que aparecerem.
-   e. Cadastre os segredos (um comando para cada; ele pergunta o valor):
-        wrangler secret put ADMIN_PASS          (a senha do administrador)
-        wrangler secret put VAPID_PUBLIC        (valor do passo d)
-        wrangler secret put VAPID_PRIVATE_JWK   (valor do passo d, a linha JSON inteira)
-        wrangler secret put VAPID_SUBJECT       (ex.: mailto:seuemail@gmail.com)
-   f. Publique:   wrangler deploy
-      O endereço do Worker aparece no final (https://on-training-api....workers.dev).
+Ícones
+Os ícones oficiais ON estão em icon-192.png, icon-512.png e icon-512-maskable.png; iOS recebe icon-192.png pelo apple-touch-icon. Se o iPhone já tiver instalado o app, remova o ícone antigo da Tela de Início e adicione novamente após publicar para atualizar o ícone.
 
-2) TROCAR O ENDEREÇO NOS APPS
-   Em admin/index.html e em aluno/index.html procure a linha:
-        const API="https://COLE-AQUI-O-ENDERECO-DO-SEU-WORKER.workers.dev";
-   e troque pelo endereço do seu Worker (uma vez em cada arquivo).
+Catraca — recomendação para cotação e prova de conceito
+A melhor candidata encontrada para integração própria é a linha Topdata Inner (Fit 4, Revolution 4 ou Box 4) com SDK EasyInner. O fabricante documenta comunicação TCP/IP, validação online/offline e liberação do giro; há SDK e exemplos para C#, Delphi e Java. O SDK é voltado a Windows e não é uma API web aberta: precisamos de um pequeno serviço/ponte Windows na rede da academia para conversar com a catraca e com a API ON. Confirme com a Topdata se o SDK e o uso comercial têm custo/licença, e confirme modelo, firmware e leitor (QR/cartão/biometria) antes da compra. A integração ainda precisa ser implementada e validada no equipamento real.
 
-3) GITHUB PAGES
-   Suba as pastas admin/ e aluno/ inteiras (com todos os arquivos de dentro).
-   Endereços finais:  .../on-admin/   e   .../on-aluno/
+Nota fiscal — caminho sugerido
+- Serviço: primeiro verifique se o CNPJ e o município podem emitir no Emissor Nacional NFS-e gratuito. Para emissão dentro do ON, um gateway como Focus NFe ou PlugNotas oferece API e trata diferenças de prefeitura; é pago em produção e requer credenciais/certificado e configuração fiscal.
+- Produto: confirme com a contabilidade se a venda exige NF-e (modelo 55) ou NFC-e (modelo 65), além de inscrição estadual, regime tributário, certificado e credenciamento SEFAZ. API fiscal paga costuma ser o caminho mais sustentável para integrar ao ON. O emissor gratuito do governo não é um fluxo universal para todo CNPJ/estado.
+- Integração com cliente: o ON já tem dados de cadastro na sua API; podemos adicionar ação “Emitir nota” que preenche tomador/destinatário e itens no gateway. Isso não transmite automaticamente para o portal público gratuito: nesse caso o usuário precisa copiar/preencher os dados na tela externa. Nunca guardar certificado ou segredo do gateway no navegador; a emissão deve passar pelo Worker/backend.
 
-4) INSTALAR NO CELULAR
-   Android (Chrome): abrir o endereço -> menu ⋮ -> "Instalar app".
-   iPhone (Safari): Compartilhar -> "Adicionar à Tela de Início".
-   Notificações no iPhone só funcionam com o app instalado pela Tela de Início.
+Antes de ativar emissão real, contador precisa validar CNAE, município, tributação, CFOP/NCM/CSOSN ou CST, série, certificado e regras da empresa. Sandbox permite desenvolver sem transmitir documento fiscal.
 
-5) PRIMEIROS TESTES (faça nesta ordem)
-   - Entrar no app de gestão com a ADMIN_PASS.
-   - Ajustes: preencher chave PIX e WhatsApp da academia.
-   - Criar uma ficha de treino e uma aula.
-   - Cadastrar um aluno (você mesmo, com seu WhatsApp). O PIN aparece uma vez: anote.
-   - Abrir o app do aluno, entrar, fazer check-in, registrar carga, ativar notificações.
-   - No gestão: mandar um aviso e ver a notificação chegar no celular.
-   - Marcar pagamento e conferir o vencimento avançando um mês.
+Fontes de referência
+Topdata SDK EasyInner: https://integrador.topdata.com.br/suporte/funcionamento-sdk-easyinner/
+Topdata SDKs: https://integrador.topdata.com.br/suporte/quais-sdks-estao-disponiveis-e-qual-a-diferenca-entre-elas/
+NFS-e Nacional: https://www.gov.br/pt-br/servicos/emitir-nota-fiscal-de-servico-eletronica?id=20995
+Focus NFe preços: https://focusnfe.com.br/precos/
+PlugNotas API: https://tecnospeed.com.br/plugdfe/plugnotas/
 
-COBRANÇA AUTOMÁTICA
-   O servidor roda sozinho todo dia às 8h (Brasília) e manda notificação para quem
-   vence em 3 dias, hoje, ou venceu ontem. Só funciona para alunos que ativaram
-   as notificações no app.
-
-O QUE JÁ FOI TESTADO
-   - Servidor: 31 testes automáticos (login, PIN criptografado, bloqueio após 5 tentativas
-     erradas, cadastro, pagamento, avisos, check-in, cargas, importação) — todos passaram.
-   - Criptografia das notificações push: testada de ponta a ponta (cifra e decifra).
-   - Telas dos dois apps simuladas no navegador (cadastro, login, check-in, aviso,
-     pagamento) — sem erros.
-
-O QUE AINDA NÃO FOI TESTADO (só dá para validar no ar)
-   - Entrega real das notificações em Android e iPhone (depende das chaves e do aparelho).
-   - O disparo diário da cobrança automática.
-   - Instalação como app em aparelhos reais.
-   Se algo falhar nesses pontos, me mande a mensagem de erro que eu corrijo.
-
-MIGRAR DADOS DA VERSÃO ANTIGA (KV)
-   Se você já cadastrou alunos na versão 1, me avise: eu preparo o arquivo para
-   colar em Gestão > Ajustes > Importar alunos.
-
-PRÓXIMAS FASES (no documento de plano): avaliação física, reserva de vaga, galeria
-com fotos, Desafio ON, medalhas e ranking, catraca facial.
